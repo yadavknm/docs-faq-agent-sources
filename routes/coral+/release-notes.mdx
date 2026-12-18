@@ -1,0 +1,1995 @@
+---
+title: Release Notes
+---
+
+# Release Notes
+
+## Release-202612.18.1
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Component CI incremental static analysis**: Disabled the container-fetch step for the SA incremental step, reducing Static Analysis incremental build runtime by about eight minutes.
+
+#### 🐞 Bug Fixes
+
+- **Dependency Resolver reset API**: Fixed the reset API to remove existing queued requests before clearing the Dependency Resolver Verified bit, preventing reset failures when a request is already queued.
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Accurate workflow completion status**: Fixed an issue where a job configured to run on a specific resource could make its parent workflow appear complete too early. The workflow now remains in progress until the workflow itself has finished.
+
+## Release-202612.17.2
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **BaaS Context Cli:** Enhanced the Context CLI to support setting context through a file.
+
+
+## Release-202612.17
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **SCS:fix: normalize P4 server aliases to auto-trigger service task builds for manifest-based SIs**: Normalized P4 server aliases to automatically trigger service task builds for manifest-based software images.
+- **PW:Fetch always latest changelist to prevent `maxscanrows` errors**: PW now always fetches the latest changelist to prevent `maxscanrows` errors during Perforce operations.
+- **Casqade:Handle Gerrit copy-status errors gracefully**: Gerrit copy-status errors are now handled gracefully to prevent workflow failures.
+
+## Release-202612.15
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Cirrus: Preserve pending requests when enabling automatic builds**: Turning on automatic builds for a Cirrus task no longer deletes pending evaluation requests. Changes that arrive while automatic builds are turned off are kept, and Coral resumes eligible requests when automatic builds are turned back on. Updating a task without specifying the automatic build setting leaves its queue unchanged.
+
+## Release-202612.14
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Static asset delivery outside Kong**: JavaScript, CSS, images, fonts and other frontend assets are now served through a dedicated static delivery application path instead of being routed through the Kong gateway. This moves high-volume static asset traffic off Kong, reducing unnecessary gateway load.
+
+## Release-202612.13
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Coral MCP workflow-run outputs**: Get Workflow Run Details now honors the organization name provided in the request and returns available workflow-run outputs instead of relying on workflow input values for organization resolution.
+
+## Release-202612.12
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Internal: Triage results from an official API endpoint**: The workflow run page now gets triage results from an official API endpoint. It loads each run's one-line summary, overall summary and failure classification when the page opens, and loads the full triage report only when you open it. The analysis-duration indicator is no longer shown. ([Documentation](/coral/workflow-platform/features/improved-workflow-run-page#workflow-run-triage))
+- **Steadier Workflow Tree while rows load**: The Summary, Runner, Started and Duration columns now appear once, in their final position, instead of shifting as row summaries and output markers arrive. The loading placeholder now matches the layout of the Workflow Tree. ([Documentation](/coral/workflow-platform/features/improved-workflow-run-page#viewing-workflow-tree-summaries))
+
+#### 🐞 Bug Fixes
+
+- **Intermittent failures loading run output and requests**: Fixed intermittent failures when the workflow run page loaded run output and requests. The page now waits for your organization to load before requesting them, which also removes the delay that retrying those requests could add.
+- **Request dependencies on the Requests tab**: Each dependency change now has its own row with its request ID, status and tag. Dependency request IDs link to the correct workflow run, and the dependency count and the total below each table are accurate.
+- **Summary column width in the Workflow Tree**: The Summary column is now sized to the summary text as displayed, so summaries that are links no longer make the column much wider than its content.
+- **Triage report layout**: Long URLs and inline code in triage reports now wrap within the report pane instead of overflowing it, and failure trees in triage reports keep each row on its own line with its indentation. ([Documentation](/coral/coral-ai/triage-agent#reading-a-triage-report))
+- **Run name in the breadcrumb**: Fixed an issue where the breadcrumb on the workflow run page could keep showing a loading spinner instead of the run name.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Requeue for Gerrit task-triggered runs**: **Requeue** is now available on workflow runs triggered by a Gerrit task schedule. Before requeuing, Coral resets Verified for each selected Gerrit change. If a reset fails, the dialog stays open and names the changes that failed, so you can retry. ([Documentation](/coral/continuous-integration/features/requeue-evaluation-requests#gerrit-changes-verified-is-reset-first))
+
+## Release-202612.11
+
+### Resource Management
+
+#### 🐞 Bug Fixes
+- **Instance reservation for concurrent job requests**: Fixed an issue where an instance could be reserved for multiple job requests at once, which could cause onprem jobs to get the wrong executor.
+- **Docker service readiness check before stop**: The cleanup process now waits for `docker.service` to become active before attempting to stop it, preventing request resource step failures for cloud jobs.
+
+### Workflow Platform
+
+#### 🔧 Improvements
+- **Sub-workflow workspace IDs in Get Workflow Run API**: The Get Workflow Run API response now also returns workspace IDs for sub-workflows.
+
+## Release-202612.10
+
+### Resource Management
+
+#### 🐞 Bug Fixes
+
+- **Reliable AWS credential checks during workflow execution**: Fixed an issue where SSL certificate environment variables could interfere with AWS credential validation during workflow execution.
+
+## Release-202612.09
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Cirrus: Improved Coral branching status emails**: Coral branching status emails now present status details more clearly and show relevant warnings only when applicable, making it easier to understand branch outcomes.
+- **Cirrus: Clearer Coral build outcomes**: Coral build results, API responses, and email notifications now consistently report aborted workflows as **Failure** with the failure reason `aborted`, and launch-failed workflows as **Failure** with the failure reason `launch Failed`, helping teams understand build outcomes and make informed next-step decisions.
+- **Cirrus: VCS-specific software image build modes**: Cirrus now selects Full or Incremental build modes for software images based on their version control system, allowing build policies to match each source type.
+- **Cirrus: More reliable Coral build retries**: Automatic retries now use the build mode of the dynamic Coral build run, preventing valid retries from being rejected when the original evaluation reports a different mode.
+- **Cirrus: Reliable source registration for new branches**: Coral sources and push triggers are now registered only after a new branch exists, preventing builds from starting before the source is ready.
+
+## Release-202612.07
+
+### Resource Management
+
+#### 🔧 Improvements
+
+- **CloudFront access restrictions**: Blocked CloudFront access from sanctioned countries (North Korea, Syria, Cuba, Iran, Belarus) to help secure log downloads.
+- **China host workflow log uploads**: Enabled workflow log uploads from China region hosts.
+- **Stormchaser API gateway throttling**: Disabled API throttling and quota limits on `stormchaser_api_gateway` to prevent failures generating CloudFront URLs for log and artifact downloads.
+
+#### 🐞 Bug Fixes
+
+- **Windows host log uploads to S3**: Fixed an issue where logs failed to upload to S3 on Windows hosts due to cygwin/tar conflicts.
+- **BaaS secret retrieval timeouts**: Fixed `baas-secret` timeouts caused by permissions issues affecting secret fetches on Windows hosts.
+- **BaaS sync CLI retries**: Added retries to the BaaS sync CLI step to reduce sync failures on Windows hosts in request resources.
+
+## Release-202612.06
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Queued status on GitHub check runs**: When a GitHub evaluation request is queued, Coral posts a **Queued** check run on the pull request or commit so you can see the request is waiting before the workflow starts. Requests that fail to launch or are removed from the queue are closed with a final check run result. ([Documentation](/coral/continuous-integration/features/github-check-run-post-actions))
+
+#### 🐞 Bug Fixes
+
+- **Coral CCI ARM builds**: ARM builds now use the default service account configured in the AMI and the latest multi-architecture container, preventing sync failures.
+- **Coral CCI composition based builds**: Secondary-level sources that are not part of the manifest composition are now disabled, preventing failures in composition-based builds.
+- **External dependency updates**: Coral avoids applying an update when the required version is already included in the software.
+- **Secondary image dependency updates**: Coral now applies each dependency update to the image that requires it, rather than to the primary image.
+
+## Release-202612.05
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Gerrit patch set unlocking**: Fixed an issue where patch sets were not unlocked for remaining Gerrit changes if setting the Verified label failed for the first change.
+
+## Release-202612.04
+
+### Resource Management
+
+#### 🔧 Improvements
+
+- **China region hosts in WAAS**: Added support for China region hosts in WAAS, unblocking onboarding of China region hosts.
+- **BaaS Jenkins service restart interval**: Decreased the Jenkins service restart interval from 1 hour and rolled out the change to all hosts.
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Coral Template Service DB commit timeouts**: Template Service now handles database commit timeouts so failures are diagnosable, retry-safe, and no longer orphan WAAS jobs.
+
+## Release-202612.03
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Axiom Tests for Regular CRM Build Flows**: Regular build flows now support configurable fan-out Axiom test workflows.
+
+## Release-202612.02
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Cirrus: Avoid exhausting retries for existing Perforce targets**: Coral Perforce branching treats “files already exist” errors as success when the target branch already exists, preventing duplicate targets from exhausting retries. Legacy behavior is unchanged.
+
+## Release-202612.01
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Reset Dependency Resolver**: Added a workflow run page action to clear the Dependency Resolver's Verified bit on Gerrit changes with external dependencies.
+- **Build mode by variant**: Workflow run pages now display Full build mode at the variant level; variants without a displayed mode use incremental builds.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Cirrus: Guard Coral workflow edits and restore scheduled branch retries**: Coral workflow updates now use configuration revisions to prevent concurrent edits from overwriting each other. Conflicting updates retry where safe or return a clear conflict response, and scheduled branch retries preserve Git project details so failed project-specific branches are requeued and reported correctly.
+
+#### 🐞 Bug Fixes
+
+- **Cirrus: Fix Coral uploads for root workspace mappings**: Coral file uploads now recognize Perforce components mapped at the workspace root, preserve the complete relative file path, and continue to prioritize more specific nested mappings.
+
+## Release-202611.30
+
+### Infra
+
+#### 🔧 Improvements
+
+- **BaaS CLI compatibility in service-build containers**: Updated runtime dependencies so BaaS CLI commands can run in Ubuntu 14.04- and 16.04-based container images used for service builds, while preserving compatibility with existing supported environments.
+
+#### 🐞 Bug Fixes
+
+- **More reliable secret retrieval**: Added retries when fetching secrets to help recover from transient failures.
+- **Container PATH preservation**: Applying `WorkflowContainerPathEnvVariableValue` no longer overwrites the container image's existing `PATH`.
+- **Reliable log uploads in CCE environments**: Fixed an AWS authentication issue that could prevent logs from uploading.
+
+### Resource Management
+
+#### 🔧 Improvements
+
+- **Compute-aware workspace reservation**: Resource reservation now considers the requested compute specification when selecting resources by workspace labels.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Enhanced Cirrus build-status messages**: Cirrus build-status RabbitMQ messages now include build start and completion times and, when available, a failure reason. This helps Cirrus users measure build duration, correlate status updates with build executions, and investigate failures. Existing message identity, event names, and routing remain unchanged.
+
+## Release-202611.25
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- Gerrit schedule warnings are now shown when renaming a workflow, and the rename field is prefilled with the current workflow name.
+- Post-action check run names now use the cloned workflow's name.
+- **Requeue button availability**: Improved button visibility on the Run Results page so the actions are available more promptly.
+- **Schedule trigger names and alerts enhancements**: Removed trailing em dashes from schedule trigger names and corrected stale-reference alert styling.
+
+#### 🐞 Bug Fixes
+
+- **Patch information for Perforce and CRM Build sources**: Fixed an issue that could cause patch information to be overridden in certain source scenarios.
+- **Requeue authorization**: Fixed an intermittent issue that could cause requeue requests to fail with a 401 Unauthorized error when the Coral authorization token had not loaded.
+- **Perforce Changes in Advanced Create Request**: Fixed an issue that prevented users from adding Perforce Changes through the Advanced Create Request flow.
+- Fixed search for sub-workflow names when configuring a schedule trigger.
+- Fixed Gerrit post-actions not loading for workflows using Software Image sources.
+- Fixed the Unbatch action not working from an individual queued request’s actions menu.
+- Added horizontal scrolling so long trigger names can be viewed without truncation.
+
+## Release-202611.25
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Cirrus: Correct Perforce service task build mode selection**: Perforce service tasks now honor whether the base build supports incremental builds. Unsupported incremental requests resolve to full builds, workspace reuse is disabled, and sliding workspace expiration is omitted so CRM template defaults apply.
+- **Accurate Coral build retry decisions**: Cirrus now bases retry decisions on the failure reason reported by the actual build step of the Coral workflow run.
+- **Retries for Coral launch failures**: Cirrus now retries eligible workflow launch failures using existing retry safeguards, helping recover from intermittent Coral infrastructure issues.
+- **Consistent Coral Build URLs**: Build links in Cirrus status emails and Build API responses now point to the top-level Coral execution level build, instead of an internal child build.
+
+## Release-202611.24
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Rerun Coral workflows from GitHub**: Fixes issue where re-run of Coral check did not work for Pull requests from a fork.
+
+## Release-202611.18
+
+### Resource Management
+
+#### 🔧 Improvements
+
+- **QSDK Controller Migration**: Added a new controller in production and migrated existing resources onto it.
+- **Windows Log Streaming Memory Revamp**: Reworked Windows log streaming to reduce memory usage.
+
+#### 🐞 Bug Fixes
+
+- **Windows Cleanup Workspace Permissions**: Fixed an issue with cleanup workspace permissions during Windows cleanup.
+
+## Release-202611.17
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Launch-failed workflow run evaluation requests**: Evaluation request APIs now skip dynamic workflow-run lookup for launch-failed workflow runs, preventing downstream template lookup errors from failing the response.
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Workspace reservation with distribution labels**: Fixed an issue where workspace reservation was deferred when a ResourceDistribution request passed only distribution labels.
+
+### Infra
+
+#### 🔧 Improvements
+
+- **Longer log retention**: Coral logs now expire after 60 days, extended until January 15, 2027.
+
+## Release-202611.16
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- Search File now strips the leading `+` from included mappings and skips excluded (`-`) mappings before querying Perforce search API.
+
+## Release-202611.15
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **GitHub PR stale request replacement**: A new commit replaces the stale queued request, ensuring only the latest commit is evaluated. ([Documentation](/coral/workflow-platform/features/request-management/stale-request-removal))
+- **Rerun Coral workflows from GitHub**: Re-running a pull request check reruns its Coral workflow.
+
+## Release-202611.14
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Better Workspace Distribution**: Improved workspace distribution across on-prem hosts for more balanced workflow execution.
+- **Accurate Launch Failure Status**: Workflow runs that fail to launch are now correctly shown as **Failed**.
+
+#### 🐞 Bug Fixes
+
+- **CRM Patch Build Location Fix**: Fixed CRM Patch Build to use the correct build file location when invoking Axiom.
+
+## Release-202611.13
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Improved Service Task (Cirrus) Build API performance**: The Cirrus Builds API used by QPM now returns build and associated change information more efficiently while maintaining accurate results, improving response times when retrieving Coral build data.
+- **Automatic workflow tags and metadata**: New Coral service workflows are automatically labeled with their software image, readiness status, and source-control type. This makes workflows easier to identify, filter, and manage throughout their lifecycle.
+- **Correct Perforce workspace behavior across build modes for Cirrus/Service Tasks workflows**: Full and parallel-debug Perforce builds now omit sliding-expiration settings so CRM template defaults apply. Read actual workspace settings from Coral when returning task details.
+
+#### 🐞 Bug Fixes
+
+- **More reliable Perforce branching requests**: Failed component branches now show the correct failed status. Duplicate branch requests receive consistent results, and valid already-existing branch outcomes are handled without incorrectly marking the request as failed.
+
+## Release-202611.12
+
+### Workflow Platform
+
+#### Improvements
+
+- **Dynamic run names in the new workflow runs page**: The new workflow runs page now supports dynamically configured run names.
+
+#### Bug Fixes
+
+- **Deferred jobs in workflow templates**: Fixed a false “Template is not yet configured” error when a template contains only deferred jobs.
+- **Inherited Gerrit source disabling**: Fixed an issue where disabling an inherited Gerrit source in a build variant could leave it configured in the child workflow.
+
+## Release-202611.11
+
+### Infra
+
+#### 🔧 Improvements
+
+- **WorkspaceCleanup Performance**: Enhanced cleanup logic to improve WorkspaceCleanup performance.
+- **Job Service Improvements**: Improved the Job service to reduce CPU usage and handle more load.
+- **Linux Cleanup Service Timeout**: Increased the Linux cleanup service timeout set during registration.
+- **BaaS Cloud Build Controller Exclusion**: Lint controllers are now excluded from running cloud builds in BaaS.
+- **Workflow Error-Handling Improvements**: Improved workflow error handling for more reliable execution and clearer failure reporting.
+- **Certificate Path Dependency Removed**: Removed the dependency on the `/etc/ssl/private` path for accessing certificates.
+
+#### 🐞 Bug Fixes
+
+- **BaaS ARM Ubuntu 24.04 WAAS mTLS Status Update Failure**: Fixed a failure updating mTLS status for ARM Ubuntu 24.04 WAAS agents in BaaS.
+- **Workflow CreatedOn Immutability**: Fixed an issue in the Coral Template Service where a workflow's `CreatedOn` timestamp could be overwritten during RMQ status update processing. `CreatedOn` is now immutable once set.
+
+## Release-202611.10
+
+### Infra
+
+#### 🔧 Improvements
+
+- **Log Streaming for On-Prem Windows Jobs**: Logs are now uploaded within the same workflow for on-premises Windows jobs, improving log availability and consistency.
+- **Container Configuration Optimization**: Container configuration and secret specifications can now be defined at the workflow level and reused at the job level by setting the `useDefaultContainer` flag to `true`.
+- **Resource Distribution Improvements**: Improved resource allocation logic to better distribute workloads across available hosts.
+
+## Release-202611.09
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow rename**: Workflows can now be renamed from the edit action.
+- **Soft deletion for workflows**: Workflows now support soft deletion.
+- **SI source variant dependency preservation**: Users can now set `preserveVariantDependency` for an SI source, and the setting is included in create and edit requests.
+- **Breadcrumb and sub-workflow navigation**: Breadcrumb steps now support navigation, and sub-workflows are clickable.
+- **Linked assets for push-triggered requests**: Linked assets are now shown for queued requests triggered by a push.
+- **CRM Build ID autocomplete**: Added autocomplete support for CRM Build IDs.
+
+#### 🔧 Improvements
+
+- **Patch retention during primary manifest AU updates**: Patches are now retained when the primary manifest AU is updated.
+- **Decomposition requests without a reference**: Decomposition no longer includes an extra secondary reference when no reference is provided in the payload.
+- **Disabled child workflows**: Child workflows are now disabled when their parent workflow is already disabled.
+- **Template page SCS calls**: Optimized SCS calls when loading the template page.
+- **Workspace retention settings for queue evaluation**: The Coral UI now passes workspace retain and expire flags in queue evaluation requests.
+
+#### 🐞 Bug Fixes
+
+- **Removed sources in task schedules**: Task schedules no longer retain a source after it is removed from the Sources section.
+
+## Release-202611.08
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Cloud distribution archive failures with red components**: Fixed archive step failures in cloud distribution workflows that include red components.
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Improved Workflow Run Page is now the default**: Workflow runs now open in the Improved Workflow Run Page by default. The Classic UI remains available when you explicitly choose **Switch to Classic UI**.
+- **Reliable shared links for large logs**: Shared links to older lines in large archived logs now open a focused section around the selected lines, retaining the highlight and useful context.
+- **Context-panel keyboard search**: When the Context panel is open, press `/` to search its JSON without unintentionally opening Workflow Tree search.
+- **More accurate critical-path analytics**: Runtime Analytics now excludes non-gating asynchronous work from the critical path, making it easier to identify the work that determined when a workflow completed.
+- **Copy workspace paths and runner names**: Copy a run's workspace path from its actions menu or a runner's full host name from its details card for faster troubleshooting and command-line use.
+- **Expanded Workflow Tree summaries**: Hover over or focus a truncated Workflow Tree summary to read its complete formatted content, including links and inline code.
+
+## Release-202611.07
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **GitHub PR promotion batching**: Fixed an issue that prevented multiple GitHub pull requests targeting the same repository and branch from merging in a single promotion.
+- **Product manifests without `Name` or `Client`**: Fixed decomposition failures for Git and Perforce type specs when product manifests omit `Name` or `Client`.
+- **Excluded images in CRM payloads**: CRM payload generation now honors `isExcluded`, so excluded images are skipped in meta-build commands.
+- **Complete workflow output values**: Coral now retrieves workflow output by evaluation ID and saves and returns values such as locations and failure reasons, preventing incomplete run results.
+- **Build Version conversion for Aris images**: Fixed conversion of Build Version replacement text to the Aris image revision, allowing BTFM builds to cut over to Coral.
+- **Perforce exclusions during decomposition**: PLF/CSPEC decomposition now preserves Perforce exclusion (`-`) mappings.
+
+#### 🔧 Improvements
+
+- **Faster dispatch for Perforce-heavy workflows**: Improved dispatch performance for workflows with many Perforce sources, reducing delays when postflight workflows are launched.
+- **SmartCSI AI spec updates**: SmartCSI bring-up now uses the Orion system settings patch API to update the AI spec, preventing bring-up without the spec.
+- **Perforce aliases in service builds**: Service builds can now resolve Perforce server aliases.
+- **Large download spec handling**: Moved distribution `copySpecs` resolution from dispatch time to runtime, avoiding launch failures for workflows with large download specs.
+
+#### 🚀 New Features
+
+- **GitHub source-aware smart batching**: Batch by Limit now uses GitHub source-aware smart batching for pull requests, instead of limiting batches to Gerrit changes.
+- **Multiple Axiom trigger sources**: Workflow dispatch now supports multiple Axiom trigger application sources per variant, based on workflow configuration.
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Workspace launches after organization migration**: Workspaces are reset after organization migration so stale workspace state no longer prevents workflow launches.
+
+#### 🚀 New Features
+
+- **Dynamic workflow run names**: Workflow run names can now be configured dynamically, making runs easier to discover and search.
+- **Workspace retention for ad-hoc dispatch**: Ad-hoc dispatch now supports retaining workspaces through the UI.
+
+## Release-202611.06
+
+### Resource Management
+
+#### 🚀 New Features
+
+- **Clean-slate service repair with `doctor --force-refresh`**: Added a `--force-refresh` option to `coral-resource doctor` (CLI 1.10.4) that fully removes and reinstalls the managed Jenkins and Fluent Bit services on a host, resolving persistent configuration drift that standard repair stages can't fix. Supports `--include`, `--exclude`, and `--dry-run` for scoped, previewable repairs.
+
+#### 🔧 Improvements
+
+- **Reduced downtime during CRM host service account migration**: Improved Windows host registration reliability for hosts using customer-provided service accounts, reducing setup failures that could cause downtime during migration.
+- **Windows SMB drive mapping reliability**: Improved Windows host registration to avoid stale network drive mapping conflicts during setup.
+
+## Release-202611.05
+
+### Resource Management
+
+#### 🔧 Improvements
+
+- **Workspace cleanup performance**: Enhanced the workspace cleanup service logic to improve cleanup performance on hosts.
+- **Linux cleanup service registration timeout**: Increased the timeout set for the Linux workspace cleanup service during host registration.
+- **CCE hosts migrated to JNLP service**: Migrated CCE hosts to the JNLP service for resource management.
+- **CCE service account credential rotation**: Rotated the CCE service account credentials used by Coral on-prem resources.
+- **Reduced service logging**: Updated the Fluent Bit configuration to reduce service logging on hosts.
+
+## Release-202611.04
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Automatic retry eligibility for Docker restart interruptions**: Build steps interrupted by a Docker restart could appear as ordinary build failures, making it look like a problem in the build itself. When a failed build step overlaps a confirmed Docker restart, Coral now reports it as an infrastructure failure, making the affected work eligible for automatic retry under the existing retry policy. This helps workflows recover from host interruptions with less manual intervention while keeping genuine build errors separate.
+
+#### 🔧 Improvements
+
+- **Reduced risk of Docker cleanup stalls on CCI hosts**: Some users experienced build steps waiting for hours to start or finish. Our investigation identified an issue where removing completed Docker containers could stall and delay other work on the same host. We've updated Docker's configuration on all Component CI (CCI) hosts so that disk-write management stays in place when individual build containers are removed, rather than being cleaned up with each container. This change is intended to reduce cleanup-related stalls and help workflows progress more reliably.
+
+## Release-202611.03
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Coral dispatch with smart batching in Batch by Limit**: Fixed a dispatch issue that occurred when smart batching was enabled in Batch by Limit and a dependency request was processed.
+
+#### 🔧 Improvements
+
+- **On-prem resource distribution for Component CI build workflows**: Improved resource distribution for on-prem resources used by Component CI build workflows.
+
+## Release-202611.02
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Perforce changelist description encodings**: Fixed an issue where character encodings in submitted changelist descriptions could prevent workflows with Perforce sources from queueing.
+- **Single-file Perforce sources in postflight workflows**: Fixed an issue that prevented postflight workflows from dispatching when a Perforce source path referred to a single file rather than a directory. Single-file Perforce sources are now supported.
+
+## Release-202610.32
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Coral CRM Regular Workflow**: Fixed re-spin failures with existing revisions, ensuring successful runs with Promote Revision and Force Full Build.
+
+## Release-202610.31
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Cloned workflow root configuration name**: Fixed an issue where cloning a workflow retained the original workflow name in the Root Workflow Configuration instead of updating it to the cloned workflow's name.
+
+## Release-202610.30
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Faster swap on NVMe workspaces**: On instances that use NVMe instance storage for the workspace, swap now lives on the local NVMe disk instead of the network-attached root volume. This reduces slowdowns when memory-heavy builds start swapping.
+
+#### 🐞 Bug Fixes
+
+- **No more misleading exit codes in step logs**: When a step finishes, its helper containers are shut down and used to show up as `exited with code 143`, which looked like a failure. These lines are now marked as system logs, so they are filtered out along with other system messages.
+
+### Resource Management
+
+#### 🐞 Bug Fixes
+
+- **Custom User Host Registration**: Added support for custom migrated users to enable impersonation of other service accounts.
+
+## Release-202610.29
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow Runs Search Ordering**: Search results are now sorted by `startedOn` date, with all active (running) workflows pinned to the top of the list in descending start-time order, making it faster to monitor in-progress work.
+
+### Resource Management
+
+#### 🚀 New Features
+
+- **CustomUserHostRegistration (Windows)**: Added support to configure Jenkins services to run under customer-provided service accounts during Windows host registration.
+
+## Release-202610.28
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Automatic retry for triaged failures**: Failed changes can now be automatically rerun after review identifies a retryable issue. This resets the required verification for Gerrit changes and resubmits GitHub evaluations, reducing manual intervention and accelerating recovery.
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Add Qualcomm DNS search to docker compose for short hostname resolution**: Added DNS search config to docker compose to fix short-form hostname resolution inside containers, preventing TZ CRM build failures.
+- **Fail clearly when a Perforce source has no tip changelist**: Workflow dispatch now fails with an error identifying the source instead of silently skipping asset creation.
+
+## Release-202610.27
+
+### Resource Management
+
+#### 🐞 Bug Fixes
+
+- **Fix cross-containment purpose validation for instance registration**: Fixed an issue where purpose-label controller consistency was validated across all containments instead of per containment.
+
+## Release-202610.26
+
+### Resource Management
+
+#### 🚀 New Features
+
+- **Purpose validation for same-controller instances**: Added validation to enforce that instances assigned a purpose must belong to the same controller, preventing misconfigured cross-controller assignments.
+- **Support for c8 instance class types**: Added support for c8 instance class types to enable performance testing of CRM builds on the latest compute generation.
+- **Resource CLI enhancements for custom service account support**: Adding support to register a host with the given user and grp as well as to migrate the host with given user and grp.
+
+#### 🐞 Bug Fixes
+
+- **Symlink-aware disk space monitoring for `/mnt/baas-efs/*`**: Fixed disk space monitoring to correctly handle symlinks under the `/mnt/baas-efs/` mount path, ensuring accurate space reporting for EFS-backed storage.
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **SmartCSI bring-up now uses `BringUpBuildId` instead of `ReferenceBuildId` for creating child workflows**
+
+## Release-202610.23
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Avoided redundant patch-set locks on Gerrit changes**: Fixed an issue where evaluating a manually queued request for a Gerrit change could fail when task scheduling was enabled and the workflow queue was paused, leaving redundant patch-set locks on that change.
+
+## Release-202610.22
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow Run Analytics**: A new Analytics tab helps you understand how time was spent during completed workflow runs.
+
+#### 🔧 Improvements
+
+- **Early release of compute executor**: The compute executor is now released as soon as all steps that require worker nodes have completed, rather than being held until the entire workflow finishes. This frees compute resources sooner and reduces wait times for other workflows.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **On-prem filer mount support for Patch and Regular workflows**: Added support for mounting on-premises filers in both Patch and Regular workflows, enabling access to on-prem storage during workflow execution.
+- **On-prem compute support for Patch workflows**: Added support for running Patch workflows on on-premises compute resources.
+- **Fixes for Coral CRM template**: Added fixes related to build command and input reads for image and product builds.
+
+## Release-202610.21
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Safer workflow retries**: Fixed an issue that could reset the wrong work when a workflow contained repeated or nested tasks. Normal progress updates now leave the rest of the workflow unchanged, while actual retries reset only the appropriate workflow state.
+
+## Release-202610.20
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Duplicate Automated Requests**: Requests for the same change won't be automatically created if it has already been processed or currently queued for a given workflow.
+
+## Release-202610.15
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Nested retry state reset**: Retrying a workflow now clears stale status from all nested sub-jobs and their steps, so the new attempt reflects current progress.
+- **Dynamic sub-job retry cleanup**: When a dynamic sub-job is retried, the system clears links to its previous child workflows during re-expansion before creating replacements. This prevents duplicate or unused child entries.
+- **Sub-workflow status update handling**: Normal sub-workflow status updates no longer trigger an unnecessary retry reset; resets occur only when a new retry attempt is detected.
+
+## Release-202610.14
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Full Workflow search**: Find runs, jobs and steps across the full workflow hierarchy, including lazy-loaded workflow nodes.
+- **Abort initiator details**: Aborted workflow runs now display the user who initiated the abort when that audit information is available.
+
+#### 🔧 Improvements
+
+- **Responsive workflow run page**: The improved workflow run page keeps run navigation and primary actions available in narrow layouts, with secondary actions moved into overflow menus.
+- **Workflow run investigation**: Logs, job definitions, and step definitions open in docked panels so you can inspect them without losing your place in the Workflow Tree or Workflow Graph.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Build Composition Updates**: Improved build composition detection for Perforce-based Software Image builds, including more accurate identification of binary artifacts.
+
+## Release-202610.13
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Advanced Search Organization Filter Fix:**: Updated Advanced Search to use the Organization Identifier instead of the Organization Name, ensuring accurate results for organizations whose names contain spaces.
+- **Global Search Workflow Run Enhancements:**: Fixed Workflow Run sorting in Global Search by ordering results based on completion time and displaying the completion timestamp on Workflow Run cards.
+
+## Release-202610.12
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Multi-value resource affinity**: Template Service now supports multiple acceptable values for affinity properties such as site and operating system during dynamic resource selection. See the [multi-value affinity documentation](/coral/workflow-platform/features/workflow-templates/examples-resource-usage#3-multi-value-affinity-expressions).
+
+#### 🔧 Improvements
+
+- **Distinct Context CLI exit codes**: The Context CLI now distinguishes successful commands, functional failures, invalid command-line usage, and transient infrastructure failures so automation can retry only transient errors. See the [Context CLI exit-code reference](/coral/workflow-platform/features/context-service/cli-documentation#exit-codes-in-cli).
+
+#### 🐞 Bug Fixes
+
+- **Caller run conditions in inline reusable templates**: Caller-level `coral.actions/run-conditions` are now scoped to the entry tasks of an inline reusable template instead of being applied to every task in the template.
+- **Nested reusable workflow input expressions**: Input expressions for nested reusable workflows are now evaluated using the caller's context, ensuring that values resolve correctly at each level of the workflow hierarchy.
+
+## Release-202610.11
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Automated Batch mode clearing**: Fixed an issue that prevented users from clearing the Automated Batch mode by selecting None in the Coral UI.
+- **Apply Config access control**: Updated role-based access controls to hide the Apply Config option for non-owners/admins, exclude it from API payloads, and remove it from the Reviews page.
+
+## Release-202610.10
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow run definition inspector**: In the improved workflow run page, inspect the Context and Definition for individual jobs and steps from the Workflow Tree or Workflow Graph. The read-only details panel shows available execution settings such as conditions, dependencies, commands, containers, and resolved container images. ([Viewing a Step Definition](/coral/workflow-platform/features/improved-workflow-run-page#viewing-a-step-definition))
+- **Workflow Tree summaries**: Enable **Summary** in the Workflow Tree to show the user-provided Context summary for each run, job, or step. Summaries load only when enabled, render Markdown inline, and the preference is saved in the browser. ([Viewing Workflow Tree Summaries](/coral/workflow-platform/features/improved-workflow-run-page#viewing-workflow-tree-summaries))
+
+#### 🐞 Bug Fixes
+
+- **Initializing dynamic jobs remain visible**: Queued, pending, running, and not-yet-launched dispatcher jobs, including broadcast jobs, remain visible in the Workflow Tree before their steps or fanout child runs are created.
+
+## Release-202610.9
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Impersonation auth retries disabled**: Authentication retries are now independently configurable and disabled by default. The service-module failures continue to retain up to three retries.This avoids repeated authentication attempts when credentials are rejected.
+- **WorkspaceLabelsReserve expiration settings**: Fixed an issue where absolute and sliding expiration settings were not honored when workspace labels were provided during creation of a new workspace request.
+- **Aborted step status**: Fixed an issue where a workflow step aborted while in progress was displayed as **Success** instead of **Aborted**, even when the overall workflow status was correctly shown as Aborted.
+
+## Release-202610.8
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Advanced Search Enhancements**: Redesigned the Advanced Search filter layout for an improved user experience. Added support for filtering Gerrit Changes and GitHub Pull Requests.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Software Image Workflow template for Perforce-based Software Images**: New Coral workflow template for building and integrating Perforce-based Software Images.
+- **Support Software Image as a source with P4 manifest**: Support for using Software Images with Perforce manifests as Workflow Sources.
+- **Support for ARIS Image and Product patch builds**: Support for ARIS Software Image and Software Product patch builds in Coral.
+
+#### 🔧 Improvements
+
+- **Binary artifact synchronization for P4 SI CRM builds**: Added backend support for synchronizing binary artifacts for Perforce-based SI CRM builds.
+- **MultiManifest support in Image revision APIs**: Updated the image revision API contract to support Multi-manifest data across Coral.
+- **Task Schedule optimization**: Reduced HTTP calls to the Gerrit server during task scheduling.
+
+#### 🐞 Bug Fixes
+
+- **Patch CRM build workflow URL**: Fixed workflow run URLs generated during CRM registration to include the organization name.
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow soft deletions**: Added soft deletion support for workflows in the UI.
+- **Workflow rename API**: Supports a new workflow rename API
+
+#### 🔧 Improvements
+
+- **CRM workflow Context output**: Updated BaaS Context output for patch, regular, and service CRM workflows.
+
+## Release-202610.7
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **ARIS SI support in Software Image source support**: Added multi-manifest SI updates and Perforce/CRM source flow refinements.
+- **Subworkflow management**: Added editable subworkflow names and permanent
+  subworkflow deletion support.
+
+#### 🔧 Improvements
+
+- **Advanced request flow**: Hide the Select Workflows step when no
+  sub-workflows exist, and show editable configurations only to workflow owners.
+- **Template validation**: Standard Create/Edit flows now show missing template
+  inputs as warnings while preserving blocking validation where required.
+
+#### 🐞 Bug Fixes
+
+- **SI source reliability**: Fixed stale Depot Path and Manifest Revision values
+  when switching selected sources.
+- **Workflow tree and logs UX**: Fixed empty workflow tree search messaging and
+  log tooltip positioning.
+- **Workflow run card icons**: Fixed the Perforce icon size in workflow run
+  cards.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **SmartCSI automatic updates**: Coral can automatically update eligible CSI
+  workflows when builds are approved or PCM compositions change. See the
+  [Automatic Updates documentation](/coral/migrations/SmartCSI/auto-update),
+  [Automatic Update Configuration documentation](/coral/migrations/SmartCSI/workflow-configuration/auto-update),
+  and [Differences from SmartCSI](/coral/migrations/SmartCSI/differences-from-smartcsi).
+
+#### 🔧 Improvements
+
+- **Enhanced health check monitoring**: Added criticality and ownership metadata, updated alerting behavior, and introduced automated health check actions to improve host monitoring and response.
+- **Long-running job health checks**: Updated health checks to handle long-running jobs without incorrectly reporting host health degradation.
+- **Filtered host and instance details**: Added support for retrieving Resource CLI host and instance details.
+
+## Release-202610.6
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Smart Test Agent Integration**: Connect Coral to Smart Test Agent for dynamic Axiom playlist selection, device-failure retries, and software-team test-failure triage. See the [Smart Test Agent Integration documentation](/coral/continuous-integration/features/standard-workflows/general-build/smart-test-agent-integration).
+
+#### 🔧 Improvements
+
+- **Support Axiom post-processing**: Axiom test workflow runs now wait for the Axiom post-processing task to complete, ensuring post-processing results are available when the workflow completes.
+
+## Release-202610.5
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Resource cleanup API database connection leak**: Fixed a database connection leak in resource cleanup API calls by applying the fix to the `resource2` deployment, helping maintain database health and prevent CPU throttling.
+
+## Release-202610.4
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Database index restoration**: Reapplied critical database indexes that were removed after an `ALTER` statement, helping maintain database health and prevent CPU throttling.
+- **Orphaned workspace cleanup**: Reverted changes for an orphaned workspace cleanup edge case.
+- **Workspace cleanup API isolation**: Added a dedicated `resource2` deployment, service, and KONG gateway routing for workspace cleanup API calls, preventing database-related cleanup issues from affecting standard BAAS operations.
+- **Workspace allocation fallback**: Set the `DiskUsedSizeInBytes` database columns to `NULL` and separately reverted `OnPremiseHostCleanupScript` and `OnPremiseWindowsHostCleanupScript` through database configuration, restoring workspace allocation fallback to the original computed size instead of live available space.
+
+## Release-202610.3
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Lightweight Job API**: Added a lightweight Job API to retrieve the summary of a job run efficiently.
+
+#### 🔧 Improvements
+
+- **Coral Resource CLI filtering**: The Resource CLI can now retrieve instance details with attribute comments and search results support up to 5,000 records.
+- **Resource allocation diagnostics**: Improved resource allocation failure handling with more detailed diagnostics while resources are pending.
+- **Resource instance selection**: Updated instance-ranking weights and ordering with support for per-request overrides.
+- **Resource distribution capacity**: Resource distribution now uses actual host disk usage when calculating available capacity.
+- **Workspace reservation**: Improved workspace reservation when labels are specified by deferring workspace reservation to the request resource step.
+- **Live host data synchronization**: For better resource allocation results, a one-time activity retrieves live host data and updates the database configuration to match the actual host size.
+
+## Release-202610.2
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Execution Context Viewer**: Inspect workflow run, job, and step context directly from the workflow run tree using **View Context**. ([Context Service](/coral/workflow-platform/features/context-service))
+  - Browse context in an expandable, searchable JSON tree or switch to raw JSON, with copy controls for troubleshooting and sharing.
+  - View User context, with System context additionally available to administrators.
+
+#### 🔧 Improvements
+
+- **Other Workflow Run UX Enhancements**:
+  - **Startup visibility**: An **Initialize** row in the tree shows how long each run waited before its first job started, including nested runs. Startup waits are included in duration filtering, and skipped work is reflected accurately.
+  - **More readable log headers**: Step logs show the runner host with a copy action. Breadcrumbs are limited to two lines and prioritize the step name by truncating long parent paths.
+  - **Triage report readability**: Fixed links containing code-formatted text so repository names and other labels display correctly instead of internal placeholders.
+
+## Release-202610.1
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Configuration key search**: Added a search input to the configuration table header so users can filter configuration keys directly from the table.
+- **Configuration add label**: Updated the action label to **Add Configuration** for clearer intent.
+- **Configuration table rows**: Added 100 rows as an available rows-per-page option and retain the selected page-size preference in local storage.
+
+## Release-202609.14
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Increase Jenkins Agent Recovery Grace Period**: Bumped Jenkins `TIMEOUT_WAITING_FOR_NODE_MILLIS` from 5 minutes to 1 hour to give workflows more time to recover from CPU exhaustion without timing out agent connections.
+
+#### 🐞 Bug Fixes
+
+- **Context cli service account**: The service account currently used by the Context CLI has been deleted, causing Context API calls from the CLI to fail. We are releasing an updated version of the Context CLI with new service account credentials to resolve the issue.
+
+## Release-202609.13
+
+### Coral Utilities
+
+#### 🐞 Bug Fixes
+
+- **Manifest Utilities**: Fixed a bug when Manifest Update step fails with calling new Software Composition Service to update manifest
+
+## Release-202609.12
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Retry when `su` fails in the service module**: Added retry logic for authentication failures when using `su`.
+- **Use bashrc for impersonated tasks**: Impersonated tasks now use bashrc instead of tcsh for improved compatibility.
+- **Multi-Site Purpose-Based Node Label Selectors**: Added support for resolving purpose-based node label selectors across multiple sites.
+- **Long-Running Job Timeout Overrides**: Added support for timeout overrides in workflow templates, enabling jobs to run for more than 24 hours.
+- **Windows CLI Synchronization**: Replaced `Copy-Item` with `robocopy` for more reliable CLI synchronization on Windows.
+- **CLI Host Cache Cleanup**: Improved cleanup of CLI host caches and `coral/tmp` directories, with stale checks adjusted for long-running jobs.
+
+#### 🐞 Bug Fixes
+
+- **Missing Graph Nodes**: Fixed an issue where graph nodes were missing on coral UI.
+- **Controller Containment Validation**: Fixed validation failures when node label selectors derive a containment different from the default controller label selectors.
+- **Reset Instance ID After Infrastructure Failure**: Reset the instance ID when a sub-job fails due to an infrastructure exception before launching a new sub-job.
+- **Windows Impersonation Environment Variables**: Fixed environment variables not being propagated during Windows impersonation.
+- **Windows Command CLI DLL Errors**: Fixed missing DLL issues after task execution on Windows.
+- **Jenkins Worker Availability**: Fixed workflow failures caused by Jenkins workers going offline.
+
+## Release-202609.11
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Context Service empty array values**: Context Service now honors empty arrays when setting context values, allowing an existing array value to be cleared.
+- **Context CLI system warnings**: Removed system warnings from Context Service CLI logs unless warning output is explicitly requested.
+
+## Release-202609.10
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Support runner labels in Template Service resource distribution**: Added support for passing runner labels from Template Service to Resource Distribution, enabling workload routing and scheduling based on runner-specific label requirements.
+
+#### 🐞 Bug Fixes
+
+- **Jenkins service configuration improvements**: Removed the dependency on AWS Secrets Manager for resolving Linux Jenkins service user information by retrieving it from application configuration settings. Also updated Resource Management to correctly patch Jenkins services with the configured service user for newly onboarded hosts after Release-202609.19, improving onboarding reliability and simplifying service configuration management.
+
+## Release-202609.9
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- Fixed the issue of incorrect rendering of certain graphs with duplicate node names
+
+## Release-202609.8
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Improved job submission validation error messages**: Validation errors during job submission now include clearer, more actionable messages.
+- **Optimize Job DB queries**: Improved database query performance for job-related operations.
+- **Health checks with criticality and automated actions**: Enhanced health checks with criticality levels, ownership tracking, alerting updates, and automated remediation actions.
+- **Improve task orchestration**: Moved request resource for on-prem to the orchestration node, moved status transitions to the task run shell, and moved docker-compose.override.yml generation from Groovy to the Workflow service.
+- **Pass env variables to container tasks**: All environment variables are now passed to container tasks, fixing context CLI mTLS authentication issues.
+- **Retry when su fails in service module**: Added retry logic when `su` fails with an error in the service module.
+- **Switch to bashrc for impersonated tasks**: Impersonated tasks now use bashrc instead of tcsh for improved compatibility.
+- **Orch node caching in Jenkins**: Implemented orchestration node caching in Jenkins to improve stress testing performance.
+
+#### 🐞 Bug Fixes
+
+- **Cloud job workspace permissions**: Fixed workspace directory permissions not being set correctly for cloud jobs.
+- **RequestResource continues execution after abort**: Fixed a P0 issue where RequestResource continued execution after an abort, leading to Attach API failures.
+- **Job completion blocked while task finalizing**: Fixed a P0 issue where jobs could not be marked as completed when any task was still in a finalizing state, causing jobs to get stuck.
+- **Improved dynamic subjob failure handling**: Fixed an issue that could cause jobs to get stuck indefinitely when dynamic subjob creation failed.
+- **Impersonation Support for Ubuntu 18.04**: Replaced the unsupported su utility approach on Ubuntu 18.04 with a Pseudo Terminal based user-switching mechanism to enable user impersonation.
+- **BAAS impersonation tasks using old CLI path**: Fixed impersonation tasks still referencing the old CLI path on Linux.
+- **Windows slowness in task execution**: Addressed slowness in Windows task execution.
+
+### Infra
+
+#### 🔧 Improvements
+
+- **Job-specific CLI support in setup scripts**: Updated the setup script to use job-specific CLI versioned paths, ensuring the intended CLI version is used during setup and execution.
+- **Generating and copying baas-context-legacy binary**: Added generation and copying of the baas-context-legacy binary for backwards compatibility.
+- **Remove unnecessary fields from Job/Task RMQ payloads**: Cleaned up unnecessary fields from Job and Task RabbitMQ message payloads to reduce payload size.
+
+## Release-202609.7
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Requeue Advanced UI regression**: Fixed an issue in the new runs page UI where clicking Requeue Advanced was not working properly.
+
+## Release-202609.6
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Coral Sync Utils Manifest Decompose (Bug 233497)**: Updated the decompose step to pass the required parameters to the new Manifest decompose API, fixing Sync step failures when Manifest is used as the source.
+
+## Release-202609.5
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Announcement Banner Display**: Announcement banners are now displayed above breadcrumbs for important system notifications and updates.
+- **Instant Dispatch Enhancements**: Improved instant dispatch feature based on user feedback, providing better workflow execution responsiveness.
+
+#### 🔧 Improvements
+
+- **Dynamic Request Label**: Request labels now change dynamically based on branch triggers, providing clearer context for workflow executions.
+- **Software Image Display Format**: For Software Image sources, the display name now follows the format `softwareImageName@revision` for improved clarity and consistency.
+- **Custom Value Display for Max Parallel Workflows**: The Settings page now supports displaying custom values for Maximum Parallel Workflows configuration.
+- **Conditional Tab Visibility**: Tabs in Create Advanced Request and Requeue Request dialogs now hide conditionally when sources are not present, streamlining the user interface.
+- **Hidden Deferred Fanout Tab**: The deferred fanout tab is now hidden when not applicable, reducing UI clutter.
+- **New Workflow Run UI Enhancements:**
+  - View template used for a workflow run from Workflow Run context in the tree view
+  - Honor workflow run tree filter when collapsing/expanding nodes
+  - Add option of abort subworkflow runs
+  - Make request info panel resizable to improve UX
+
+#### 🐞 Bug Fixes
+
+- **Copy Button on Runs Page**: Fixed an issue where the copy button inside template inputs on the runs page was not working properly.
+- **Graph Node Redundancy**: Removed redundant graph nodes to improve workflow visualization clarity.
+- **Settings Page Alignment**: Aligned Details, Triggers, Sources, and Review tabs with the Settings page for consistent navigation and layout.
+- **Gerrit Assets Source Icon**: Fixed the source icon display for Gerrit Assets to show the correct icon.
+- **Software Image Source Dialog Validation**: The OK button on the Software Image source dialog is now disabled if any API call fails, preventing incomplete configurations.
+
+### Continuous Integration
+
+- **Cirrus Custom Workflows**: Post-Branch Custom Procedure Migration to Coral
+
+## Release-202609.4
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Workflow Name Optional in Advanced Search**: Advanced Search now allows users to search without selecting a workflow name. When no workflow name is selected, the `contains` query is supported only for the input parameter and is dropped from the other search attributes.
+
+#### 🐞 Bug Fixes
+
+- **Priority Update in Create Request Dialog**: Fixed an issue where updating the priority value in the Create Request dialog did not take effect because of an `onChange` hook issue.
+
+### Continuous Integration
+
+#### 🔧 New Features
+
+- **Coral CI Enablement:** Casqade workflows/procs to Coral
+- **Reset verified bit:** Ability to reset CI Verified labels directly from Coral UI
+- **Minor UX enhancements:** UX enhancements on triage report view
+
+## Release-202609.3
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Coral: Software Product support in Coral Workflows**: Adding support to add Software Product as source support in Coral Workflows.
+- **Coral: CSI Workflow**: Changes to MPSS/CSM_MPSS CSIs can now be evaluated via Coral.
+
+#### 🔧 Improvements
+
+- **Coral: Update sync utilities and source with multi-manifest Orion model support**: Updated Coral Sync utilities and source handling to support multi-manifest Orion models.
+- **Coral: Update Axiom completion handling for post-processing**: Updated Coral to handle Axiom completion events for post-processing.
+- **Coral: Switch to WaaS Context**: Switch Axiom Test and CRM steps to use WaaS Context.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **SCS: Decompose products and clients by manifest**: SCS now decomposes products and clients by manifest into the SI composition and Glue.
+
+## Release-202609.2
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Dynamic subworkflow failure status**: Fixed an issue where the outside job was marked as successful even though the inside job status was failed.
+- **Inline reusable dynamic workflows**: Fixed `job not found` errors when a dynamic workflow is invoked from an inline reusable workflow.
+- **Workflow ID propagation for nested deferred dynamic workflows**: Fixed an issue where fanout jobs in nested deferred dynamic workflows could receive incorrect Coral workflow IDs. Root, caller, and fanout workflow IDs are now assigned to the correct workflows.
+- **Context Service support for /**: As context service uses `/` as delimiter this fixes the usage when passed through [...] - it would be treated string literal which is part of the key not a delimiter
+
+## Release-202609.1
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Requeue Advanced Requests**: Requeued Advanced requests for source-less workflows now use point-in-time inputs instead of the latest inputs.
+
+#### 🔧 Improvements
+
+- **Increase SSH Timeout**: Increased the SSH timeout to prevent task configuration queries from timing out for certain workflows.
+- **Single service account for job execution**: When the **Run Build As Root** option is disabled, all jobs now run under a single, unified service account
+- **Custom suffix path support for Copy Artifacts**: The Custom Copy Artifacts feature now supports an additional suffix path on the destination filer, allowing files to be copied to more specific destination paths.
+
+## Release-202608.8
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Status updates no longer time out on large runs**: A completed workflow with many steps or nested reusable workflows no longer leaves its jobs and steps stuck in a pending state. Each affected record is now written once per status update instead of being re-written once per step, so the update no longer exceeds the database transaction timeout.
+
+## Release-202608.7
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- Optimize and improve Log UI by cutting the step-log poll traffic and make "Show more" load in place to provide a seamless user experience
+
+#### 🐞 Bug Fixes
+
+- **Step logs open for jobs from inline reusable workflows**: Selecting a step of a job that comes from an inline reusable workflow now shows its log. These jobs are listed alongside the calling workflow's own jobs, so log requests for them were resolved against the calling run instead of the sub-workflow run that actually executed them.
+
+## Release-202608.6
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Workflow status updates no longer lost under load**: The workflow record is now created before the WaaS job is submitted, so a `Running` status update that arrives immediately after submission is applied instead of being discarded. Previously, under high load, the record could be written after WaaS had already reported the run as running, leaving the workflow showing a stale status for the rest of its lifetime.
+
+## Release-202608.5
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- Refactored reusable workflow processing to improve workflow hierarchy management and dependency resolution
+- Updated MSSQL token configuration with CNAME mappings
+- Optimized RabbitMQ terminal status processing by batching database updates into a single transaction, significantly reducing redundant writes and improving status update processing efficiency
+
+#### 🐞 Bug Fixes
+
+- Fixed multi-step workflow execution logic to align with GitHub Actions semantics by preventing downstream steps from running after a failure unless explicitly configured with always() or continue-on-error
+
+## Release-202608.4
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Improved Workflow Run page**: A redesigned workflow run page shows the whole run as one tree of jobs, steps and sub-workflow runs, with view modes that jump straight to the failures that gate the run, filters for runner, duration and sub-workflow name, a docked step log panel with line numbers and download, and drill-down through fanouts in the graph. Turn it on with the **Try New UI** switch in the run header; the **New UI** switch returns you to the current page. ([Documentation](/coral/workflow-platform/features/improved-workflow-run-page))
+- **Support Virtual Platform testing**: Coral now supports Axiom Virtual Platform testing by sending linux build locations in Axiom payload
+
+#### 🔧 Improvements
+
+- **Automatic workflow triage**: Workflow triage is now triggered automatically when auto-triage is enabled in the workflow settings.
+- **Enhanced Software Image Source display**: Software Image sources now display in the format `softwareImageName@revision` with reference information for improved traceability and clarity.
+- **Maximum Parallel Workflows display in Settings**: Added support for displaying custom values for Maximum Parallel Workflows in the Settings page, providing better visibility into workflow concurrency limits.
+
+#### 🐞 Bug Fixes
+
+- **Requeue without sources**: Fixed an issue where requeuing a workflow with no sources could sometimes use the latest inputs instead of the inputs from the workflow run.
+- **Advanced requeue no longer fails to open**: Fixed an error that could prevent the advanced requeue page from loading when a run's form data was applied before its template had been resolved.
+- **Manifest server mapping**: Fixed issues with manifest server mapping to ensure correct server resolution during workflow execution.
+- **Decompose workflow handling improvements**: Improved OK button validation in decompose workflow dialogs, preventing actions when API calls fail and ensuring proper error handling.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Las Vegas filer downloads**: Coral now supports downloading artifacts to the Las Vegas filer.
+
+## Release-202608.3
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Bulk expression evaluation in the Context SDK**: The Context SDK now supports evaluating multiple expressions in a single call, reducing round trips when resolving several context values at once. Used for internal development
+
+#### 🐞 Bug Fixes
+
+- **Missing context references no longer abort expression evaluation**: Expressions that reference a missing context key (for example, `${{ job.missing }}`) now resolve to null instead of failing the entire expression. Other errors such as auth or server failures still propagate as before.
+- **Context CLI `get` now returns valid JSON**: The `baas-context get` command now correctly serializes object results as valid JSON. Previously, object values were printed in a JavaScript inspector format that produced malformed output — unquoted keys and trailing commas — causing failures with tools like `jq`.
+
+## Release-202608.18
+
+### External Services
+
+#### 🔧 Improvements
+
+- **Coral External Service asset data**: Asset information is now retrieved from the new `coralci.Assets` view, preventing duplicate asset records when assets are requeued. The existing `coralci.WorkflowRunRequestAssets` view now serves as the association between assets and workflow run requests.
+
+## Release-202608.14
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Storage CLI copy options**: The Storage CLI now supports all the copy options already available in CopySpecs for copy, zip, and artifact operations, including on-demand format copy and copying only selected formats.
+
+#### 🔧 Improvements
+
+- **ComputeSpecification validation**: Job submissions now validate the compute specification before proceeding.
+
+#### 🐞 Bug Fixes
+
+- **Dynamic subjob matrix expansion**: Fixed a UI issue that broke the page when a dynamic subjob matrix expanded.
+- **Dynamic workflow launch with Org Vars**: Fixed dynamic workflows failing to launch when using Coral Org Vars.
+- **Workflow expression resolution**: Fixed an issue where expressions referencing a field under `coral.<field>` were treated as resolvable even if that field didn't actually exist, instead of correctly flagging it as unresolved.
+- **Cloud job workspace permissions**: Fixed workspace directory permissions not being set correctly for cloud jobs.
+- **Docker compose image pull**: Fixed `docker compose pull` not pulling the latest image tag for containerized jobs.
+
+## Release-202608.2
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Auto refrence Upgrade**: Pass worksapce expiration flags to auto refrence workflow to expire the parallel run's worksapce on success.
+
+#### 🐞 Bug Fixes
+
+- **Copy Artifacts Script**: Pass timeout from build workflow to copy artifacts script execution.
+- **Delay in task schedule processing**: Fixed an issue where Kubernetes pod scaling could cause the task scheduler to become stuck, resulting in delays to subsequent scheduled task executions.
+
+## Release-202608.1
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **External Dependency**: Lookahead workflowz should not retain external dependency CRT tags as patches.
+
+#### 🐞 Bug Fixes
+
+- **Copy Artifacts Script**: Fix launch fail when Copy artifacts script is enabled on cloud distribution and crossite distribution workflows.
+
+#### 🚀 New Features
+
+- **WaaS job submission overrides**: The template run submit API now accepts WaaS job submission overrides, allowing job submission parameters to be overridden when submitting a template run.
+
+#### 🔧 Improvements
+
+- **Reusable workflows refactored to one-to-many**: The Template Service now models reusable workflows with a one-to-many relationship, better preserving the template structure across the jobs that reference them.
+- **Template Service database migration**: Migrated the Template Service database from MySQL to Microsoft SQL Server, enabling the use of enterprise-supported infrastructure and licensing.
+- **Loopback volume mount retries**: Added exponential backoff retries when mounting and unmounting CBS volumes in Loopback, improving resiliency against transient mount failures.
+- **Impersonated user filer access**: Loopback can now mount the filer on behalf of an impersonated user, following work with IT to enable the required access.
+- **Workspace size validation**: Resource management now validates workspace size before reserving an instance, preventing reservations that cannot accommodate the requested workspace.
+
+#### 🐞 Bug Fixes
+
+- **Docker compose image pull**: Fixed an issue where `docker compose pull` was not pulling the latest image tag.
+
+## Release-202607.8
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Multiple Schedules on a Workflow**: Can add multiple different scheduled jobs on a Workflow including invocation of itself with different inputs.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **External dependencies**: Gerrit Task schedule supports queueing changes(gerrit only) with external dependencies that are merged and included in a CRT. ([Documentation](/coral/continuous-integration/features/external-dependencies))
+- **ESDK support for LE builds**: Template updates to support installing esdk for LE builds where applicable.
+
+## Release-202607.7
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Instance storage support**: Workflows can now run on instances backed by instance storage, expanding the range of compute types available.
+- **Edge Generation instance types**: You can now opt for Edge Generation instance types, including selecting them as the default through the Compute Spec. ([Documentation](/coral/workflow-platform/features/workflow-templates/syntax#defaultsruns-oncoralactionsresourcecomputepreferred-generation))
+- **Sub-GB workspace sizes**: Workspace specifications now support sizes defined in sub-GB data types, allowing finer-grained control over workspace storage allocation. ([Documentation](/coral/workflow-platform/features/workflow-templates/syntax#defaultsruns-oncoralactionsresourceworkspacesize-bytes))
+- **Dynamic sub workflows**: Introduced dynamic sub workflows with runtime execution handling, enabling sub workflows to be generated and executed at runtime. ([Documentation](/coral/workflow-platform/features/workflow-templates/examples-dynamic-deferred))
+
+#### 🔧 Stability
+
+- **Pod health probes**: Workflow pod deployments now include liveness and readiness probes for faster detection and recovery from unhealthy pods.
+- **Stale workspace cleanup**: Stale workspaces are now reliably detached, preventing resource leaks.
+- **Secret file permissions**: Secret seed scripts and APIs now set file permissions on secret files for improved security.
+- **Ordered stdout/stderr flushing**: Standard output and error are now flushed in order for containerized tasks, producing correctly ordered logs.
+- **Skip empty secret lookups**: The get-secrets call is skipped when secret spec labels are empty, reducing unnecessary overhead.
+- **Cloud resource acquisition**: Acquiring resources for cloud workflows no longer looks up existing instances, streamlining provisioning.
+- **Jetty thread scaling**: Increased Jetty thread capacity in the Jenkins controllers to improve throughput under load.
+
+#### 🐞 Bug Fixes
+
+- **Dynamic workflow get response**: Fixed the get response for workflows after the dynamic refactoring so workflow details are returned correctly.
+- **Duplicate workspace entries**: Fixed marking of workspaces as deleted when duplicate workspace entries are provided as input.
+- **Named mutex in containers**: Fixed an IOException when creating a named mutex in container environments.
+- **Resource acquisition ignores deleted instances**: Acquiring resources no longer considers deleted instances when selecting compute candidates.
+- **Application source resolution**: Fixed errors when resolving the application source during workflow execution.
+
+## Release-202607.6
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Expandable Error Details on Workflow Run Cards**: Workflow run cards for failed runs now include a collapsible error section that displays structured error logs with proper parsing of error messages, selectors, and trace IDs. This helps users quickly identify and debug workflow failures without navigating to separate log pages.
+
+#### 🐞 Bug Fixes
+
+- **Diff Tab Memory Leak**: Fixed a critical memory leak in the Request Details Diff Tab that was causing UI freezes and excessive memory consumption (1-2GB+). The fix implements lazy loading to render the Diff Tab only when active, ensures only one panel instance is mounted at a time, and dynamically updates Monaco editor options instead of recreating the editor. Memory usage is now reduced to ~200-400MB with proper interval cleanup on component unmount.
+
+## Release-202607.5
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **UI Migration to QDS 3.0:** The Coral UI has been upgraded from QUI 2.0 to QDS 3.0 (Qualcomm Design System). This brings a modernized visual experience with refreshed component styling, improved accessibility, and enhanced theming support including light and dark modes.
+
+## Release-202607.4
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Software Image Source Dialog Patch Search**: Fixed a UI bug in the Software Image source dialog where applying a search filter before a patch was applied to a component caused all other components to enter a disabled state. Only the patched component retained its patch correctly while the remaining components became disabled.
+
+## Release-202607.3
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Use System Org secrets**: You can now share common secrets and configurations from a central system organization. Your workflow uses its own org's values when present and automatically falls back to the shared system org.
+
+#### 🔧 Improvements
+
+- **Enhancements in storing RMQ based status updates**: Improved backend handling of RMQ messages by introducing a new table for tracking them, improving the reliability of message processing.
+
+#### 🐞 Bug Fixes
+
+- **Correct workflow details for dynamic fanout workflows**: Fetching a workflow that uses dynamic fanout now returns complete and correct details.
+- **Vars values in form default fields**: Default values in workflow input forms that reference `${{ coral.vars.<var> }}` (quoted or unquoted) now resolve to the correct value instead of appearing empty or unresolved.
+- **Run conditions that reference child workflows**: Expression-based run conditions now evaluate correctly when they reference a child workflow, so steps run or skip as intended.
+- **Clearer errors for missing shared context**: When a required shared (global) secret or configuration is missing, your workflow now fails fast with a clear error instead of continuing with missing values.
+
+## Release-202607.2
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Workflow graphs with disabled jobs Fix**: Fixed an issue with dangling workflow graphs caused by workflows containing disabled jobs. Workflow validation is improved and graph generation now behaves correctly when jobs are disabled. This fix only applies to workflows triggered after this deployment.
+
+## Release-202607.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Template structure preserved for Dynamic Fanout**: The Template Service now supports a one-to-many job-to-workflow relationship in DB, preserving the template structure for the Dynamic Fanout step.
+
+#### 🔧 Improvements
+
+- **Special characters in vars expressions**: Special character support in expressions involving vars is now available at submission time, matching the behavior already supported at runtime.
+- **Vars context in matrix-based fanout workflows**: Vars-based context is now loaded correctly when specified in matrix-based expressions used for dynamic fanout, and is passed down to all fanned-out sub-workflow instances.
+
+#### 🐞 Bug Fixes
+
+- **Vars context in child workflows**: Fixed an issue where vars context was not realized in child workflows when passed from a parent via the `with` block of a reusable workflow job using `strategy.matrix`. Such `${{ coral.vars.<var> }}` expressions previously resolved to null, causing child templates to fall back to their hardcoded defaults; the parent context is now included when evaluating these expressions.
+
+### Infra
+
+#### 🚀 Performance
+
+- **CLI Caching Optimization**: Improved workflow execution performance by caching system CLIs at the workflow level instead of the job level, reducing redundant initialization overhead.
+
+#### 🔧 Stability
+
+- **Resource Database Migration**: Migrated the resource management database from MySQL to Microsoft SQL Server, enabling the use of enterprise-supported infrastructure and licensing.
+- **Resource Acquisition**: Improved resiliency of workflow resource acquisition to better handle intermittent gateway and connectivity issues.
+- **Subworkflow Submission**: Enhanced retry handling during subworkflow submission to improve reliability and reduce transient failures.
+- **Release Management**: Improved release stability by ensuring workflow scheduling consumers are pinned to the appropriate release version during deployments.
+
+#### 🐞 Bug Fixes
+
+- **Workspace Cleanup**: Fixed an issue in workspace cleanup scripts to ensure only stale and outdated directories are removed, preventing unintended deletions.
+
+## Release-202606.8
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Custom filer distribution**: Custom filer support for downloading artifacts so that binaries can be copied to the provided location after compilation
+
+#### 🔧 Improvements
+
+- **Resync submodule**: resync submodule for all workflow projects irrespective of the change belonging to them or not
+- **Distribution Enhancement**: Customer Identifier support in distribution so that identifier(like client name in copy spec format) along with copy spec formats can be used in distribution
+
+#### 🐞 Bug Fixes
+
+- **Merge step logs**: Fixed merge step to show the actual error log message in case of Method not allowed response from Git Hub.
+
+## Release-202606.7
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Notification settings**: Notification list can now be configured separately, so all owners and contributors can now opt out of notifications/emails by not adding themselves to the notification list. ([Documentation](/coral/workflow-platform/features/notifications))
+
+#### 🔧 Improvements
+
+- **Performance improvements**: Get/Edit Workflow Apis optimized to efficiently load large workflows with 100+ sub workflows on UI.
+- **Requeue enhancements**: Simplified requeue for workflows with no sources to allow multiple requeues with different inputs. Each such requeue will now create a new requests instead of requeueing original request.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Cross-site distribution**: Download of build artifacts across sites is now supported. Example: a build made in Las Vegas can now be distriuted to Hyderabad and vice versa.
+- **Android builds on Cloud**: Android builds needing secondary binaries are now supported in Cloud to enable scaling beyond on-prem resources.
+
+#### 🔧 Improvements
+
+- **Distribution optimization**: Allows users to optimize artifact distribution performance by configuring symlink handling and directory include/exclude filters on the Coral Build workflow. ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/download-scan-controls))
+
+## Release-202606.6
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Gerrit Task Scheduling**: Fixed an SSH issue in Gerrit task scheduling that occurred when a large number of Gerrit changes were ready to queue simultaneously.
+
+## Release-202606.5
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **On-prem Parasoft**: Parasoft SA support for On Prem Builds.
+
+## Release-202606.4
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Bare Metal Build**: Fixed permission denied errors on bare metal builds running as root
+
+## Release-202606.3
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Context Keys with Dots**: The context CLI, API, and expressions now support keys whose names contain dots (e.g. `file.name`) using bracket notation — `coral.workflow.output['file.name']`. ([Documentation](/coral/workflow-platform/features/context-service/cli-documentation#paths-and-keys-with-special-characters))
+
+#### 🔧 Improvements
+
+- **Environment-Independent Context CLI**: The `baas-context` CLI now resolves its endpoint, authentication, and Vault configuration automatically based on the target environment
+
+## Release-202606.2
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Gerrit Checks workflow runs**: The Gerrit checks tab now displays Queued and Paused requests alongside workflow runs, and also surfaces any custom outputs generated during execution.
+
+## Release-202606.1
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Template Service**: Enhanced RMQ based updates to support updates from multiple message types, allowing for faster processing of completion events.
+- **Automatic Merge Method Selection for Pull Requests**: GitHub pull requests are now merged using the method configured in the repository settings. Priority order - Merge > Rebase > Squash
+- **Default Compute Values Updated in Templates:** Introduced new OS versions and regions for AWS, Axiom, OnPrem, and Download computes. Corresponding default values for these compute configurations have also been updated.
+- **File Permissions Update**: Updated the permissions of synced files to rwX for group users at the end of the sync process. Additionally, OnPrem **distribution setup** containers now run with the root user, regardless of the value configured in the Run Build As Root flag.
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Binary Artifact Support**: Sync binary artifacts created by LINT AU/CRM builds in Coral cloud HLOS builds ([Documentation](/coral/continuous-integration/features/source-specifications/secondary-references#sync-binaries))
+
+### Infra
+
+#### 🔧 Improvements
+
+- **EKS Upgrade (1.33 → 1.34)**: Upgraded the EKS cluster from version 1.33 to 1.34, incorporating the latest Kubernetes improvements and security patches.
+- **Jenkins Upgrade to 2.555.2**: Upgraded Jenkins to version 2.555.2, incorporating the latest stability fixes and security updates.
+- **Remove Dependency on Temp Logs from /tmp Directory**: MS wrapper scripts no longer depend on temporary logs stored in the `/tmp` directory, improving reliability and cleanup behavior.
+- **HangfireElimination (Groovy) - Migrate Daemon API Calls to mTLS Endpoint**: Migrated Daemon API calls to the mTLS endpoint as part of the Hangfire elimination initiative (Step 1). To roll back, set `UseMtlsEndpoint` to `false` in the config database.
+- **Enhanced Workspace Cleanup**: - Service installed on every coral host to do clean up using root, this will enhance reliability and supports cleaning up of any files with any permissions.
+
+## Release-202605.10
+
+### Workflow Platform
+
+#### 🐞 Reverted Features
+
+- **Failure Reason**: Users can now see Launch Failed reason and Aborted by details in Workflow Runs section.
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Gerrit Connection Stability**: Fixed an issue where workflow runs could fail when multiple Gerrit operations happened simultaneously. The system now properly manages connection limits to ensure reliable execution
+
+## Release-202605.9
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Reset Workspaces**: Users can now manually reset workspaces at both workflow and subworkflow levels through the Coral UI. This feature provides granular control over workspace lifecycle, allowing teams to reset workspaces when workspace specifications or compute configurations change. Workspaces are automatically reset when force full builds are created or when incremental builds are disabled. ([Documentation](/coral/workflow-platform/features/reset-workspaces))
+- **Failure Reason**: Users can now see Launch Failed reason and Aborted by details in Workflow Runs section.
+
+## Release-202605.8
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Configure Build flows with User Previlege Mode**: Introduces a **Run Build as Root** toggle that allows users to run build workflows as root or designated non-root service account, enforcing least-privilege execution across all job steps.
+- **Cloud Migration for Auto Reference and Auto Meta Upgrade Jobs**: Re-configured the Auto Reference and Auto Meta Upgrade job templates from on-premises resources to cloud-based resources.
+
+## Release-202605.7
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Logs Truncation**: Fixed an issue where workflow logs were being truncated prematurely, ensuring complete log output is now available
+
+#### 🔧 Improvements
+
+- **Storage CLI Performance**: Improved Storage CLI performance for faster artifact uploads and downloads
+- **Workspace Mount Optimization**: Build containers now mount only the required workspace directory instead of the entire `/local/mnt/workspace`, improving isolation and reducing mount overhead
+- **Build Environment Stability**: Resolved DNS resolution issues in build environments by cleaning up stale host entries
+- **Improved System Reliability**: Enhanced fault tolerance through mTLS-based authentication for internal services
+
+## Release-202605.6
+
+### Organizations
+
+#### 🚀 New Features
+
+- **Manage Requests Permission:** Allows configuring a dedicated group for managing evaluation requests, including pause, unpause, delete, batch, reprioritize, and label operations. This is available as the **Manage Requests** permission in the organization settings.
+
+- **Requeue Evaluation Requests:** Allows users in the **Queue Requests** group to requeue evaluation requests, keeping queue and requeue access under a single permission.
+
+- **Resource Service Authorization:** Supports organization-aware access control for the WAAS Resource Service with two configurable permissions in the organization settings:
+  - **View Resources:** Allows read access to resource configurations, attributes, labels, and workflow data.
+  - **Manage Resources:** Allows creating, updating, and deleting resource instances and workers.
+
+## Release-202605.5
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Gerrit Post Actions Label Votes**: Fixed an issue where post actions were not setting Gerrit labels on sources in HLOS workflows that do not inherit from qswat-perms
+
+## Release-202605.4
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Software Image Sync**: Duplicate projects with the same workspace path in primary and secondary image manifests are now removed from the secondary manifest during sync, preventing sync failures
+
+## Release-202605.3
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Gerrit Reset Verified**: Fixed an intermittent issue in the Gerrit reset verified functionality that occurred when reviewers did not have permission to vote on Verified bits
+
+## Release-202605.2
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Secret Labels for Build**: Users can now configure custom secrets as key-value pairs in the build workflow inputs. Secrets are securely passed to the build environment without being exposed in logs or configuration history ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/secret-labels))
+
+- **Ubuntu ARM support**: Coral now supports running ARM64 based workflows on AWS, and users can also optionally specify a particular machine image ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/ubuntu-arm-support))
+
+## Release-202605.1
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **SA enabled workflows with Batch Service**: Fixed changed-file calculation failing during sync when batch service is enabled
+
+## Release-202604.3
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Submodule Sync**: Sync now honors submodule pointer updates in Gerrit changes and GitHub pull requests, ensuring the correct submodule revision is checked out
+
+## Release-202604.2
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Template Fetch Cache Control**: Added `noCache` query parameter to `template/{source}` endpoint to force fetch workflow templates from Git, bypassing the cached version for up-to-date template retrieval
+
+## Release-202604.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Search Workflow Runs**: Search and filter workflow runs across your organization with advanced filtering by status, outcome, date, requester, and more. Supports shareable URLs and pagination. ([Documentation](/coral/workflow-platform/features/search-workflow-runs))
+- **Clone Sub Workflow**: You can now clone a child template within a fanout step during the workflow create or edit wizard, preserving the workflow template and input configuration. ([Documentation](/coral/workflow-platform/features/clone-sub-workflow))
+- **Requeue Requests**: Re-submit one or more completed requests directly from the Workflow Run page. Select requests in bulk and requeue them with a single click — they are grouped into a batch and dispatched together ([Documentation](/coral/continuous-integration/features/requeue-evaluation-requests))
+- **Requeue Advanced**: Customize requests before retrying. Override sources, template inputs, sub-workflow selection, priority, and build options through a guided wizard. The system calculates a diff against the current workflow configuration and dispatches each request individually with your changes applied ([Documentation](/coral/continuous-integration/features/requeue-evaluation-requests#advanced-requeue))
+- **Scheduled Actions**: Enables workflows to automatically queue requests at defined intervals, either within the same workflow or in a different workflow ([Documentation](/coral/continuous-integration/features/scheduled-actions))
+
+#### 🔧 Improvements
+
+- **Batching with merge conflict detection**: Requests are batched with conflict detection on gerrit changes.
+- Dispatcher performance improvements.
+- **Post Sync Changes**: All sync operations now run with shallow sync enabled by default, regardless of whether post‑sync actions are configured. ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/post-sync-changes-support))
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Batch Service for Sync and Merge**: Use batch service to sync and merge Gerrits. Enabled by default in the Aggregated template. ([Documentation](/coral/continuous-integration/features/standard-workflows/general-aggregation/batch-service-for-sync-and-merge))
+- **Patchset Locking**: Lock patchsets to prevent additional changes during CI execution ([Documentation](/coral/continuous-integration/features/gerrit-patch-set-lock))
+- **Auto Request Removal**: Automatically remove older queued requests when a newer Gerrit PatchSet is submitted for the same change, keeping the request queue clean and optimized ([Documentation](/coral/workflow-platform/features/request-management/stale-request-removal))
+- **Configuring Custom Commands**: Allows users to run configurable job steps before or after merges and builds within a workflow, with flexible execution environments and optional non‑gating behavior ([Documentation](/coral/continuous-integration/features/standard-workflows/general-aggregation/custom-commands))
+- **Auto Reference Upgrade**: Auto Reference Upgrade automatically keeps workflow source references up to date by periodically checking for the latest revisions or AUs and creating upgrade requests ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/auto-reference-update-with-meta-update#enabling-auto-reference-upgrade))
+- **Auto Meta Update**: Coral supports Auto Meta Update to refresh related meta build properties during successful reference upgrades ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/auto-reference-update-with-meta-update#auto-meta-update-with-reference-upgrade))
+- **Auto Abort At Child Level**: Coral supports auto abort at child level if the fail fast flag is enabled at execution level
+  in addition to this, the axiom jobs aborted in coral will also mark the test to abort in axiom([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/auto-abort-support#propagation-of-auto-abort))
+
+#### 🐞 Bug Fixes
+
+- **Reset verified bits set by custom accounts in post actions**: Fixed an issue where verified bits set by custom service accounts were not being reset in Gerrit post actions
+- **Workflow run links not org-aware**: Fixed an issue where workflow run links in GitHub checks, Gerrit checks, and Axiom tests were not organization-aware
+
+## Release-202603.6
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Context CLI json flag**: Added a new option to context CLI '--json' which allows users to set json objects in context using CLI
+- **Quotation marks removal: Context CLI**: Removed unneeded quotation marks from context CLI, when user fetches a value and JSON is return as-is rather than a stringified one
+
+## Release-202603.5
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Input Context CLI Access**: Input context is now available during runtime workflow execution using the context CLI, not just during workflow submission
+
+#### 🐞 Bug Fixes
+
+- **Artifact Context Storage**: Fixed an issue where artifact IDs were not being saved in recursive templates. Artifact IDs for nested level workflow templates are now properly saved and stored to context
+
+## Release-202603.4
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Input Context accessibility update**: All the resolved input context values are uploaded on to context service and are now accessible during run time using baas-context CLI
+- **toJson and fromJson error message**: If template is incorrect - the error now returns pos of the char that is causing the error
+
+## Release-202603.3
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Pause request processing at source level**: Allows to pause sources so that the queued requests do not get processed ([Documentation](/coral/continuous-integration/features/source-level-pausing))
+
+### Workflow Platform
+
+#### 🐞 Bug Fixes
+
+- **Logs truncation issue**: Fixed an issue that was causing logs to be truncated using a light weight command
+
+## Release-202603.2
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Organizations Support** ([Documentation](/coral/workflow-platform/features/organizations))
+  - Manage workflows and configurations for your team under Coral Organizations with granular access control
+- **Global Configurations**: Organization-level configurations that can be reused across all workflows within the organization ([Documentation](/coral/workflow-platform/features/context-service/global-configurations))
+- **Timeline View on Workflow Run Graph**: Enhanced graph view with a timeline option that displays each workflow step's start time and duration to help debug performance issues ([Documentation](/coral/workflow-platform/features/workflow-timeline-view))
+- **Request Diff View**: Compare configuration changes associated with requests from the Queued Requests view and Workflow Runs page ([Documentation](/coral/workflow-platform/features/request-diff))
+- **Input Referencing on Workflow Templates**: Reference one input value in another input within the same workflow ([Documentation](/coral/workflow-platform/features/template-input-referencing))
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Request Batching**: Two automated batch modes that batch requests together at dispatch time ([Documentation](/coral/workflow-platform/features/request-management/request-batching))
+  1. **Batch by Limit**: Batches requests up to the specified limit
+  2. **Batch Dependents**: Pulls in all requests that depend on the next request in queue, avoiding multiple runs for chains of dependencies
+- **Exclude Requests from Batching**: Exclude specific requests from being batched ([Documentation](/coral/workflow-platform/features/request-management/request-batching))
+- **Gerrit Label Votes by Custom Service Accounts**: Configure Post Actions to apply Gerrit label votes through custom service accounts ([Documentation](/coral/continuous-integration/features/gerrit-source-post-actions#custom-service-accounts))
+- **Non-Container Build Support**: Run workflows in bare-metal environments, bypassing container requirements ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/non-container-build-support))
+- **Axiom Partition Override Support**: Configure Axiom tests with Partition Override ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/axiom-integration))
+- **BIS Conformance Support**: Validate source BIS compliance against PCM configuration and route generated binaries to restricted or non-restricted filers accordingly. **This feature is in disabled mode with the direction from BIS leads**.
+
+#### 🔧 Improvements
+
+- **Queue Enhancements**: Prevent race conditions using mutex-based locking to block request updates while a request or batch is being dispatched
+
+#### 🐞 Bug Fixes
+
+- **Software Image and Manifest Sync**: Sync now honors the configured workspace paths for Software Image and Manifest sources
+
+## Release-202603.1
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **QLI**:
+  - Provide commit details for specific artifacts in Nightly QLI builds
+  - Support fetching artifacts from GitHub builds triggered in multiple attempts
+  - Provide hyperlinks to Axiom Public Logs
+  - Support multiple SI Image Revisions for CRM generation
+
+## Release-202602.3
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Performance Improvements:** Improved responsiveness of the Workflow Runs page through backend API enhancements.
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Sync Improvements**:
+  - Incremental repo sync now re-syncs only the workflow projects instead of the entire manifest, avoiding sync failures caused by workspace corruption from post-sync changes applied during previous full builds
+  - Repo sync now fetches full Git history for workflow projects instead of depth-1, preventing sync failures caused by unrelated history errors when promoting out-of-date changes
+
+## Release-202602.2
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Request Queue Management with Bulk Actions** ([Documentation](/coral/workflow-platform/features/request-management/request-bulk-actions))
+  - **Priority Management**: Manage your queue by updating request priorities as needed
+  - **Pause/Unpause**: Pause or unpause selected requests without pausing the entire workflow
+  - **Delete**: Delete requests in bulk
+- **Request Filtering**: Filter requests in queue based on Owner, Status, Batch name, and Priority ([Documentation](/coral/workflow-platform/features/request-management/request-filters))
+- **Diff View for Requests**: View a clear, structured diff that highlights all configuration changes made to the workflow as part of the request
+- **Manual Batching**: Batch selected requests from the queue ([Documentation](/coral/workflow-platform/features/request-management/request-batching))
+
+#### 🔧 Improvements
+
+- **Performance Improvements**: Introduced targeted database optimizations that substantially improve load times on the Workflow Runs page, with the greatest impact in workflows containing 50+ sub-workflows, resulting in ~25% reduction in load time for completed workflow runs
+- **Workflow Lock Warning**: Display a warning when the workflow is locked above the Request queue, providing a visual cue to help users understand why queued requests are not being processed
+- **Updated Sort Order for Queued Requests**: The default ordering of queued requests now sorts first by **priority** and then by **queued time**, ensuring users always see which requests will be processed first at the top of the queue
+- **Improved Logs Readability in Light Mode**: Updated the logs background to white, enhancing contrast and making log content significantly easier to read
+- **Updated Dark Mode Status Indicators**: Workflow status icons in dark mode now follow the Qualcomm Design System's dark-theme color guidelines, ensuring consistent and accessible visual indicators
+
+#### 🐞 Bug Fixes
+
+- **Workflow Grouping Delay**: Fixed an issue where workflow inputs were rendered first and then grouped a few seconds later, impacting user experience
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Base Build Template Enhancements**:
+  - **Post Sync Commands**: Post sync commands step that can be configured to perform post sync actions such as cherry-picking unmerged changes necessary for the build ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/post-sync-command-support))
+  - **Build Artifact Validation**: Ensure specified artifacts exist in the workspace after the build, failing the build if any are missing ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/build-artifact-validation))
+  - **Multiple Axiom Tests**: Launch multiple Axiom tests in a build workflow ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/axiom-integration))
+- **QLI Axiom Public Logs Egress**: Publish Axiom Public Logs on GitHub PRs for QLI Pre-Merge Workflows
+
+#### 🔧 Improvements
+
+- **Gerrit Source Post Actions**: Use a dedicated lookahead account for post-action label updates, enabling daisy-chaining between lookahead and preflight workflows ([Documentation](/coral/continuous-integration/features/gerrit-source-post-actions))
+
+## Release-202602.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Manual Batch Processing**: Batch multiple requests in a single workflow run ([Documentation](/coral/workflow-platform/features/request-batching))
+
+### Continuous Integration
+
+#### 🔧 Improvements
+
+- **Gerrit Post Actions Customization**: Support lookahead service account selection in Gerrit post actions ([Documentation](/coral/continuous-integration/features/gerrit-source-post-actions))
+
+## Release-202601.1
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Gerrit Task Schedule**: Fixed an issue where duplicate requests for the same change were queued when multiple workflows used the same Gerrit source
+
+## Release-202512.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Preflight Configuration Updates**: Enable preflight CI checks on workflow configuration changes ([Documentation](/coral/workflow-platform/features/create-advanced-request#preflight))
+- **Abort Workflow Runs**: Terminate workflow runs from Workflow or Workflow Runs pages using the Abort button
+
+#### 🔧 Improvements
+
+- **Major Workflow Graph Overhaul**: Comprehensive redesign of graphs in the Workflow Creation Wizard and Workflow Runs, with enhanced accessibility
+- **Grouped Workflow Inputs**: Group related inputs into logical sections using Coral Workflow template annotations ([Documentation](/coral/workflow-platform/features/input-grouping))
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Gerrit Task Plugin-Based Trigger**: Configure schedules to poll Gerrit changes using the Task Plugin and automatically queue eligible changes to the workflow ([Documentation](/coral/continuous-integration/features/gerrit-task-integration))
+- **Gerrit Change Dependencies**: Honor Git dependencies and _Depends-on_ relationships between Gerrit changes when the workflow is configured with the Gerrit Task Schedule Trigger ([Documentation](/coral/continuous-integration/features/gerrit-task-integration#managing-dependent-evaluation-requests))
+- **Secondary Reference Sources**: Add sources from secondary SI references defined in AU manifests ([Documentation](/coral/continuous-integration/features/source-specifications/secondary-references))
+- **Binary Artifact Support**: Sync binary artifacts created by LINT AU/CRM builds in Coral on-premises HLOS builds ([Documentation](/coral/continuous-integration/features/source-specifications/secondary-references#sync-binaries))
+
+#### 🔧 Improvements
+
+- **Image Revision Tag for Patch Build**: Tag manifest with Image Revision for patch builds on successful build completion
+- **Coral Workflow URL in Tiberium Build**: CRM builds are now registered with their corresponding Coral workflow run URL, allowing users to access the workflow run page directly from the Tiberium UI
+- **AU Tag Format Fix for Patch Build**: Corrected the AU tag format for patch builds to align with the format used for Image Builds in QCI
+
+## Release-202511.3
+
+### Continuous Integration
+
+#### 🐞 Bug Fixes
+
+- **Branch Update Trigger**: Fixed sync failing after branch update due to empty refSpec in low-level spec
+
+#### 🔧 Internal Improvements
+
+- **Manifest / Software Image Sync**:
+  - Sync CLI now accepts an argument to replace revision with x component tag
+  - Append clone depth to individual projects present in manifest
+
+## Release-202511.2
+
+### Continuous Integration
+
+#### 🔧 Internal Improvements
+
+- **Cirrus**: Updated Coral Service workflows to use unified CRM workflow templates from qcom-eng-qswat org
+- **QLI**: Support CRM registration from public Build (Usecase 5)
+- **QLI**: Patch fix for child workflow not resuming after Axiom completion
+
+## Release-202511.1
+
+### Workflow Platform
+
+#### 🔧 Improvements
+
+- **Context Service**: Unify all routes in the context service to retrieve data using collection and identifier
+
+## Release-202510.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Queue Request with Configuration Updates**: Enable temporary configuration changes when queueing a request, without affecting the base workflow configuration ([Documentation](/coral/workflow-platform/features/create-advanced-request))
+- **Parallel Runs**: Support concurrent workflow runs based on the configured setting ([Documentation](/coral/workflow-platform/features/parallel-runs))
+
+#### 🔧 Improvements
+
+- **Live Logs**: Live logs for running workflows are now available to track the status of running steps
+- **Trigger Rules**: Dropdown of common labels for easier setup, with support for adding custom labels
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Manifest as a Source**: Add any manifest as a source, even if it's not linked to a Polaris entity ([Documentation](/coral/continuous-integration/features/source-specifications/manifest-source))
+- **Component Revision Generation**: Automatically create component revision tags upon successful merge of changes ([Documentation](/coral/continuous-integration/features/standard-workflows/component-integration/create-component-revision-tag))
+
+## Release-202509.3
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Patch Build Support**: Enable Patch CRM build generation using Coral Workflows ([Documentation](/coral/continuous-integration/features/standard-workflows/patch-image-builds))
+
+## Release-202509.2
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Observability Support**: Integrate OpenTelemetry into Coral platform to enhance backend monitoring and streamline issue detection and resolution
+
+#### 🔧 Improvements
+
+- **Workflow Navigation**: Workflows in the side panel are now sorted by recent activity, making it easier to access the most relevant ones quickly
+- **Workflow Run Output**: Static Analysis and Axiom Test Results now display more consistently in the Workflow Run output section
+- **Documentation Updates**: Improvements to the Coral documentation portal (go/coraldocs) for easier navigation and better clarity
+
+## Release-202509.1
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Service Task Support**: Enable Git-based Service Task CI using Coral Workflows ([Documentation](/coral/continuous-integration/features/standard-workflows/service-builds))
+
+## Release-202508.1
+
+### Workflow Platform
+
+#### 🚀 New Features
+
+- **Real-Time UI Updates**: Dynamic updates across all UI pages ensure information remains current without requiring manual refreshes
+- **Configuration History Tracking**: Track, compare, and review all workflow configuration changes over time ([Documentation](/coral/workflow-platform/features/configuration-history))
+- **Role-Based Authorization**: Support Role-Based Access Control with the following roles:
+  - **Owners**: Full control over workflow configuration changes and updates
+  - **Contributors**: Can queue requests but cannot modify workflow configurations
+  - **All Users**: Can create and view workflows and runs
+- **Scheduled Triggers**: Define and manage time-based automated workflow executions with flexible scheduling options ([Documentation](/coral/workflow-platform/features/workflow-run-schedules))
+
+#### 🐞 Bug Fixes
+
+- Fixed an issue where source updates were not properly reflected in sub-workflows
+- Fixed an issue where the failed step was not automatically selected by default in the workflow graph view
+
+### Continuous Integration
+
+#### 🚀 New Features
+
+- **Software Image Source Revision Control**: Specify custom or AU tags for Software Image manifests, offering greater flexibility in version management ([Documentation](/coral/continuous-integration/features/source-specifications/software-image-source))
+- **Incremental Static Analysis**: Integrated support for Klocwork and MISRA incremental scans within build workflows ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/static-analysis))
+- **Axiom Test Integration**: Configure and run Axiom tests in both gating and non-gating modes ([Documentation](/coral/continuous-integration/features/standard-workflows/general-build/axiom-integration))
+
+## Release-202507.1
+
+### 🚀 New Features
+
+- **Pilot Release**: Initial release of Coral Application supporting basic GitHub and Gerrit CI with triggers and workflow customizations

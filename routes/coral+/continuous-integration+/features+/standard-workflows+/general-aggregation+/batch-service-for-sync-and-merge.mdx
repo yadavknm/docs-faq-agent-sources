@@ -1,0 +1,57 @@
+---
+title: Batch Service For Sync and Merge
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Coral allows you to sync and merge multiple Gerrit changes across different projects as a batch, instead of processing
+each change individually.
+
+**Note:** Batch service is only supported for Gerrit and is not applicable for GitHub.
+
+## Enabling Batch Service
+
+By default, batch service is enabled in the Aggregated template. You can disable it if
+you want your changes to be processed individually.
+
+![batch-service-aggregate-template](../../../../images/batch-service-for-sync-and-merge/batch-service-aggregate-template.png)
+
+## How It Works
+
+- **Merge check:**
+
+    - In the merge check step of the Aggregated workflow, Coral invokes the create batch API with the Gerrit changes present in the
+    evaluation request.
+
+    ![merge-check-create-batch-request](../../../../images/batch-service-for-sync-and-merge/merge-check-create-batch-request.png)
+
+    - The create batch API returns a list of destinations consisting of one `download_ref` for each project-ref mapping that has
+    changes in the evaluation request.
+
+    ![merge-check-create-batch-response](../../../../images/batch-service-for-sync-and-merge/merge-check-create-batch-response.png)
+
+    - The create batch API fails if there are merge conflicts among the changes or if the patch sets are outdated, causing the
+    merge check to fail.
+
+    ![merge-check-merge-conflict](../../../../images/batch-service-for-sync-and-merge/merge-check-merge-conflict.png)
+
+    - GitHub changes, if any, will not be part of the batch, and the merge check on them will happen separately.
+
+    ![merge-check-Github-changes](../../../../images/batch-service-for-sync-and-merge/merge-check-Github-changes.png)
+
+- **Sync:**
+
+    - In the sync step of the build workflow, the `download_ref` returned by the create batch API is used to sync the changes.
+
+    ![sync-download-ref](../../../../images/batch-service-for-sync-and-merge/sync-download-ref.png)
+
+- **Merge:**
+
+    - In the merge step of the Aggregated workflow, Coral invokes the submit batch API with the batch ID, which merges the Gerrit
+    changes present in the batch.
+
+    ![merge-submit-batch](../../../../images/batch-service-for-sync-and-merge/merge-submit-batch.png)
+
+    ![batch-service-merge-gerrit-ui](../../../../images/batch-service-for-sync-and-merge/batch-service-merge-gerrit-ui.png)

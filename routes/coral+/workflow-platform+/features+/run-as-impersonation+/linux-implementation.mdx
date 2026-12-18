@@ -1,0 +1,27 @@
+---
+title: Linux Implementation
+---
+
+# {frontmatter.title}
+
+This page describes how `coral.actions/run-as` is implemented on Linux hosts. For user-facing configuration details — syntax, prerequisites, and examples — see [Run-As Impersonation](../run-as-impersonation).
+
+Linux impersonation has two variants depending on whether the job runs onprem or in the cloud. The conceptual steps are the same — set up the workspace, assume the target user's identity, execute — but the mechanism for assuming that identity differs.
+
+## Onprem Non-Container
+
+1. The task workspace is set up as usual.
+2. Coral retrieves the impersonation credentials from the **Vault secret store** at `[organization-id]/serviceaccounts/[service-account-name]`.
+3. The command is executed using `su -u` to switch to the specified service account.
+4. Your command runs as the impersonated account for the duration of the task.
+
+Vault credentials are required because onprem hosts enforce authentication when switching between accounts — Coral must supply the target account's password to `su` to assume its identity.
+
+## Cloud Non-Container
+
+1. The task workspace is set up as usual.
+2. A new user account with the impersonated user's `[uid]:[gid]` is added to the host's `/etc/passwd` file.
+3. Your command runs as the corresponding impersonated account for the duration of the task.
+
+> [!NOTE]
+> Unlike onprem non-container, cloud non-container does **not** use Vault or `su` for impersonation. The uid and gid are resolved directly. This is why Vault credentials are not required for cloud non-container jobs — the container-like ephemeral nature of cloud runners removes the need for password-based authentication.

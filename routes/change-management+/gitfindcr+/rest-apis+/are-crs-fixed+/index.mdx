@@ -1,0 +1,161 @@
+---
+title: Are CRs Fixed API
+id: are-crs-fixed
+---
+
+# FindCR Are Fixed API
+
+- **Summary**
+  - Given a build and a list of CRs, output the status of each CR.
+- **Status**
+  - Live in production.
+
+## Examples
+
+### Example one: SI build
+
+```bash
+crs_are_fixed_api='https://git-findcr.qualcomm.com/api/rest/findAreCRsFixedInImageBuild'
+cat > /tmp/body.json << EOJ
+{
+    "SoftwareItem": "LNX.LA.3.7.2.1-02600-8x16.1-1",
+    "IsExternalReport": false,
+    "crs": [655360, 680221]
+}
+EOJ
+
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $crs_are_fixed_api
+```
+
+```json
+[
+  {
+    "ChangeDetails": [],
+    "CRNumber": 655360,
+    "FixStatus": "Absent",
+    "FixReverted": false
+  },
+  {
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "GerritChangeNumber": 798538,
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "GerritChangeID": "TODO",
+        "VersionControlSystemProjectShipStatus": null,
+        "ProjectPath": "device/qcom/msm8916_32",
+        "AffectedFiles": [],
+        "GitCommitIDInSoftwareItem": "14e1ebafd09d927fd4bc609bb928a1bc159802d7",
+        "GitCommitID": "a919d8eef46e607124679faf296e5e023df256f2",
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "VersionControlSystemProject": "platform/vendor/qcom/msm8916_32"
+      }
+    ],
+    "CRNumber": 680221,
+    "FixStatus": "Complete",
+    "FixReverted": false
+  }
+]
+```
+
+### Example two: AU build
+
+```bash
+crs_are_fixed_api='https://git-findcr.qualcomm.com/api/rest/findAreCRsFixedInAuBuild'
+cat > /tmp/body.json << EOJ
+{
+    "au": "AU_LINUX_ANDROID_LNX.LA.3.7.2.1.04.04.04.150.026",
+    "IsExternalReport": false,
+    "crs": [655360, 680221]
+}
+EOJ
+
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $crs_are_fixed_api
+```
+
+The response body is the same format as example one.
+
+### Example three: component revision
+
+```bash
+crs_are_fixed_api='https://git-findcr.qualcomm.com/api/rest/findAreCRsFixedInComponentRevision'
+cat > /tmp/body.json << EOJ
+{
+    "rev": "display.lnx.1.0-00060",
+    "crs": [864581]
+}
+EOJ
+
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $crs_are_fixed_api
+```
+
+```json
+[
+  {
+    "CRNumber": 864581,
+    "FixReverted": false,
+    "FixStatus": "Complete",
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 0,
+            "ImportantLinesAdded": 0,
+            "FixFilePathInWorkspace": null,
+            "OriginalFixFilePath": "libgralloc/alloc_controller.cpp",
+            "UnimportantLinesAdded": 0,
+            "FixFilePathInSoftwareItem": "libgralloc/alloc_controller.cpp",
+            "UnimportantLinesRemoved": 0,
+            "ImportantLinesModified": 1,
+            "UnimportantLinesModified": 0,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "GitCommitID": "88ca25b831be26d5f1b6c4b4ce3e13bc045323a0",
+        "ProjectPath": null,
+        "VersionControlSystemProject": "platform/hardware/qcom/display",
+        "GerritSubject": "gralloc: Fix RAW10 stride",
+        "GerritOwnerUsername": "ranjith",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": "Ie1c6f3965a0b6ae1db399fc856b4deb55880463e",
+        "GitParentCommitIDs": ["e5002e8d17f73edd09dc65585677ecfb050f6799"],
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "GerritChangeNumber": 1533488,
+        "GitCommitIDInSoftwareItem": null
+      }
+    ]
+  }
+]
+```
+
+## FindCR since date API examples
+
+### Example one: SI build
+
+```bash
+crs_since_date_api='https://git-findcr.qualcomm.com/api/rest/findCRsFixedSinceDateInImageBuild'
+cat > /tmp/body.json << EOJ
+{
+    "SoftwareItem": "LA.BR.1.1.3-28700-8x16.1-1",
+    "since": "2015-06-14",
+    "IsExternalReport": false
+}
+EOJ
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $crs_since_date_api
+```
+
+### Example two: AU build
+
+```bash
+crs_since_date_api='https://git-findcr.qualcomm.com/api/rest/findCRsFixedSinceDateInAuBuild'
+cat > /tmp/body.json << EOJ
+{
+    "au": "AU_LINUX_ANDROID_LA.BR.1.1.3.05.01.01.027.287",
+    "since": "2015-06-14",
+    "IsExternalReport": false
+}
+EOJ
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $crs_since_date_api
+```

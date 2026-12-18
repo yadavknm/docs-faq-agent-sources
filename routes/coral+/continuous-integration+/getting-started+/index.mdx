@@ -1,0 +1,31 @@
+---
+title: Getting Started
+---
+
+# {frontmatter.title}
+
+Coral can be accessed via [go/coral](https://go.qualcomm.com/coral). This document provides a quick start guide for setting up a CI workflow.
+
+## Access
+
+To gain access to the Coral application, please join the role list [role.sw.qswat.coral.users](https://lists.qualcomm.com/ListManager?query=role.sw.qswat.coral.users&field=default&match=sw).
+
+If you need your team to have access, we recommend requesting that your N2K-based team role list be added to the Coral access list [access.sw.qswat.coral.workflows](https://lists.qualcomm.com/ListManager?id=access.sw.qswat.coral.workflows&query=access.sw.qswat.coral.workflows&type=list).
+This approach streamlines onboarding and ensures that individual team members don’t need to request access separately.
+
+## GitHub/Gerrit Setup
+
+Depending on where your source code is, [install Coral GitHub App](./github-app-installation) or [configure Gerrit Webhook Plugin](./gerrit-webhook-configuration) so that Coral has access to the events of your source repository.
+
+## Create CI Workflow
+
+Please follow the steps to [create a Coral CI Workflow](./workflow-creation).
+
+## Workflow Runs
+
+After a **_Workflow_** is created, a workflow run can be triggered by various events. You can monitor active workflow runs and review the results, including detailed step logs, from the **Workflow Runs** page. For more information, see [documentation](./workflow-runs).
+
+For CI workflows, run results are also reported back to the corresponding VCS system:
+
+- In **GitHub**, these appear as **_Check Runs_** associated with the relevant pull request or commit.
+- In **Gerrit**, the results are displayed as **_Checks_** associated with the change.

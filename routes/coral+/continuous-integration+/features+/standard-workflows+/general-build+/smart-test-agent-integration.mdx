@@ -1,0 +1,102 @@
+---
+title: Smart Test Agent Integration
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Smart Test Agent integration connects Coral to Smart Test Agent for intelligent test selection and execution. Smart Test Agent selects the appropriate Axiom playlists based on the changes in the request, retries tests affected by device failures, and triages test failures using skills configured by the software team.
+
+The workflow output includes a concise status summary and a link to the Smart Test Agent batch. Use the batch page to follow launched jobs, pass and fail counts, retry activity, and triage analysis.
+
+## Prerequisites
+
+- Register your software team with Smart Test Agent.
+
+## Configure Smart Tests
+
+Smart Test Agent is configured in the workflow template's **Test Configuration** section.
+
+1. Open the workflow template's **Test Configuration** section.
+2. Enable the **Enable smart tests** toggle.
+3. Provide the following Smart Test Agent values:
+
+| Setting | Description | Required |
+| --- | --- | --- |
+| Axiom resource pool | Resource pool used to select test resources. Provide its resource type and numeric identifier. Enter the resource pool identifier number, not the resource pool name. | Yes |
+| Purpose | Team-specific purpose used to select the appropriate resources. For example, the Display team's purpose is `doze`. Confirm your team's purpose with the Coral team or Smart Test Agent team. | Yes |
+| Domain | Domain registered with Smart Test Agent. | Yes |
+| Technology | Technology registered with Smart Test Agent. | Yes |
+| Maximum test duration | Maximum time allowed for the test batch to run. | Yes |
+| Software Image mapping | Mapping between the software image and the Smart Test Agent configuration. | Yes |
+| Mode | Smart Test Agent execution mode. Use `cit` by default. | Yes |
+
+The Axiom resource pool consists of a resource type and numeric identifier. Use the resource pool identifier number rather than the resource pool name. The purpose must be specific to your team; for example, the Display team uses `doze`. Check with the Coral team or Smart Test Agent team if you do not know which purpose to use. Before running the workflow, confirm that the resource pool, domain, technology, and purpose are registered with Smart Test Agent and that the Software Image mapping is valid.
+
+![Smart Test Agent configuration](../../../../images/smart-test-agent-configuration.jpg)
+
+## How test execution works
+
+When the workflow invokes Smart Test Agent:
+
+1. Smart Test Agent evaluates the changes included in the request.
+2. It dynamically selects the applicable Axiom playlists.
+3. It launches jobs against the configured resource pool.
+4. If a device failure occurs, it retries the affected test according to the configured retry behavior.
+5. It triages test failures using the software team's configured skills.
+6. Coral tracks the batch until all jobs reach a terminal state.
+
+## Workflow output while tests are running
+
+While the batch is running, the workflow output section displays:
+
+- A short summary of the current status.
+- The batch queue time.
+- A **Tests Url** link to the Smart Test Agent batch page.
+
+Click **Tests Url** to open the Smart Test Agent batch page and track launched jobs, pass and fail counts, retry activity, and triage analysis.
+
+![Smart Test Agent outcome pending](../../../../images/smart-test-agent-outcome-pending.jpg)
+
+## Workflow output after completion
+
+After all jobs complete, the workflow output section displays:
+
+- The outcome of the Smart Test Agent batch.
+- A summary of individual jobs.
+- The final pass and fail counts.
+- The **Tests Url** link to the batch details and available triage analysis.
+
+The workflow succeeds only when the Smart Test Agent batch outcome satisfies the configured test policy.
+
+![Smart Test Agent pass](../../../../images/smart-test-agent-pass.jpg)
+
+## Troubleshooting
+
+### Smart tests cannot be enabled
+
+Verify that the workflow template supports Smart Test Agent configuration and that the **Enable smart tests** toggle is available in **Test Configuration**.
+
+### No Axiom playlists are selected
+
+Confirm that the Axiom resource pool identifier number, resource type, domain, technology, purpose, and Software Image mapping match the registrations in Smart Test Agent. Do not use the resource pool name in place of its identifier. Also verify that the request contains the changes used for playlist selection.
+
+### Tests remain queued
+
+Check the Smart Test Agent batch page for resource availability and queue status. Confirm that the configured numeric resource pool identifier, resource type, and team-specific purpose are correct.
+
+### A device failure causes a test failure
+
+Review the batch page for retry activity and device diagnostics. Smart Test Agent retries device failures according to its configured retry behavior. Failures unrelated to the device may require software-team triage.
+
+### The workflow output does not show the batch link
+
+Confirm that Smart Test Agent returned a batch identifier and that the workflow has permission to query the batch. Use the workflow run logs to identify request or status-query errors.
+
+## Operational guidance
+
+- Keep the Axiom resource pool identifier, resource type, domain, technology, team-specific purpose, and Software Image mapping synchronized with Smart Test Agent registrations.
+- Use the default `cit` mode unless the test-agent configuration specifies another supported mode.
+- Use the Smart Test Agent batch page as the source of detail for launched jobs, retries, pass and fail counts, and triage analysis.
+- Validate the configuration with a non-gated workflow before enabling the integration as a release gate.

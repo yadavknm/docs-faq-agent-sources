@@ -1,0 +1,424 @@
+---
+title: Manifest as the Source of Truth
+---
+
+# {frontmatter.title}
+
+When Aris runs its builds on Coral,
+the composition of an SI or an SP-Client is defined by a version-controlled YAML **manifest**
+rather than by a PLF and a CSpec.
+
+The manifest is the single source of truth for build composition.
+The Image or Product revision is created from a manifest commit,
+and the build syncs from that same commit,
+so every build is traceable back to one exact composition.
+
+Mappings in the manifest replace the legacy CSpec:
+the same client-view translation,
+but versioned alongside the sync definition
+instead of living in Perforce client state.
+
+> [!NOTE]
+> PLF and CSpec files are still generated at build time
+> and checked into a Perforce location,
+> and BRFX files are still produced.
+> Downstream consumers that read those artifacts are unaffected.
+> See [Backwards compatibility](#backwards-compatibility).
+
+## The two manifest files
+
+Each SI and each SP-Client has two manifest files in its registered location.
+
+- **`default.yaml`** holds the tip successful composition.
+    It is updated by the `update-default-manifest` step of the workflow,
+    and only when the build succeeds.
+    It answers "what is the last known-good composition of this SI or SP-Client?"
+- **`versioned.yaml`** is the build-level manifest.
+    It is updated to run a build,
+    the Image or Product revision is created from its commit,
+    and the build syncs from it.
+    It answers "what exactly went into this one build?"
+
+> [!NOTE]
+> `default.yaml` above is a _composition manifest_ — one of the two files described here.
+> It is a different thing from the `default.yaml` or `default.xml` _filename_
+> that a `ProductManifest` entry's `manifest.file` field points at.
+> That field names a nested component manifest on another server,
+> not the composition manifest of your SP-Client.
+
+## The two manifest kinds
+
+| Kind | Answers | Used by |
+|------|---------|---------|
+| `ImageManifest` | What component sources go into this SI build? | Coral CI, for source sync |
+| `ProductManifest` | What SI binaries or source compose this product? | Coral CI, for binary fetch and GLUE sync |
+
+Image integrators work with an `ImageManifest`.
+Product integrators work with a `ProductManifest`.
+
+## ImageManifest
+
+An `ImageManifest` defines which component sources an SI build syncs and compiles.
+
+```yaml
+version: 1.0
+kind: ImageManifest
+metadata:
+  name: foobarspec
+
+remotes:
+  - name: qctp401
+    vcs-type: Perforce
+    vcs-server: qctp401:1666
+  - name: qctp411
+    vcs-type: Perforce
+    vcs-server: qctp411:1666
+
+defaults:
+  remote: qctp401
+
+spec:
+  - remote: qctp411
+    sync-items:
+    - "@label1"
+    mappings:
+    - from: //component/rel/abc/1.0/...
+      to: //%Client%/wlan_proc/project/abc/...
+    x-component-name: xyz
+
+  - sync-items:
+    - "@static_label1"
+    mappings:
+    - from: //component/rel/def/1.0/...
+      to: //%Client%/wlan_proc/project/def/...
+    x-component-name: abc
+
+  - sync-items:
+    - "//component/rel/def/1.0/...@12345"
+    mappings:
+    - from: //component/rel/def/1.0/bin/...
+      to: //%Client%/wlan_proc/bin/...
+    - from: //component/rel/abc/1.0/bin/...
+      to: //%Client%/wlan_proc/bin/...
+    x-component-name: componentA.1.0
+
+  - sync-items:
+    - "multiplemappinglabel123"
+    mappings:
+    - from: //component/rel/multiplemappinga/1.0/...
+      to: //%Client%/wlan_proc/multiplemappinga/bin/...
+    - from: //component/rel/multiplemappingb/1.0/...
+      to: //%Client%/wlan_proc/multiplemappingb/bin/...
+    x-component-name: componentA.1.0
+```
+
+### Declaring and referencing remotes
+
+A remote is declared once in the top-level `remotes` list
+and referenced by name everywhere else.
+Server connection details stay in one place,
+so moving a depot to a different Perforce server is a one-line edit
+rather than a find-and-replace across every `spec` entry.
+
+The naming rule is that plural `remotes:` declares the collection,
+and singular `remote:` references one member of it.
+Anywhere you see `remote:` with a string value,
+that string must match a `remotes[].name`.
+
+```yaml
+remotes:
+  - name: qctp411        # declaration — defines the name
+    vcs-server: qctp411:1666
+spec:
+  - remote: qctp411      # reference — must match a declared name
+```
+
+> [!WARNING]
+> `remote:` takes a remote **name**, not a server address.
+> `remote: qctp411:1666` is wrong even when a remote named `qctp411`
+> is declared with that `vcs-server`.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `remotes[].name` | string | yes | Identifier for this remote, unique within the manifest. This is the value `remote:` fields point at. |
+| `remotes[].vcs-type` | string | yes | VCS implementation. Currently `Perforce`. |
+| `remotes[].vcs-server` | string | yes | Connection endpoint, for example `qctp401:1666`. Declared here only, never inlined at a reference site. |
+| `defaults.remote` | string | no | Name of a `remotes[]` entry, applied to any `spec` entry that omits `remote`. |
+| `spec[].remote` | string | no | Name of a `remotes[]` entry for this entry only. Overrides `defaults.remote`. |
+
+For each `spec` entry the remote is resolved in this order:
+
+1. `spec[].remote`, if present.
+2. Otherwise `defaults.remote`.
+3. Otherwise the manifest is rejected.
+
+There is no implicit fallback to the first declared remote.
+An entry with no resolvable remote is a malformed manifest.
+The resolved name is then looked up in `remotes`
+to obtain `vcs-type` and `vcs-server`.
+
+The manifest is rejected before any sync happens when:
+
+| Condition | Example message |
+|-----------|-----------------|
+| `remote:` names an undeclared remote | `spec[0].remote: "qctp999" not found in remotes (declared: qctp401, qctp411)` |
+| Two `remotes[].name` values collide | `remotes[2].name: "qctp401" already declared at remotes[0]` |
+| An entry resolves to no remote | `spec[3]: no remote — set spec[3].remote or defaults.remote` |
+
+### Sync entries
+
+`spec` is an ordered list of sync entries.
+Each entry answers three questions:
+which remote to sync from, what to sync, and where it lands in the build workspace.
+One entry corresponds to one logical component.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `remote` | string | no | Name of a `remotes[]` entry. Falls back to `defaults.remote`. |
+| `sync-items` | list of string | yes | What to sync from that remote. |
+| `mappings` | list of object | yes | Depot-to-workspace path translation. At least one required. |
+| `mappings[].from` | string | yes | Source depot path on the resolved remote. |
+| `mappings[].to` | string | yes | Destination path in the build workspace. |
+| `x-component-name` | string | no | Logical component name, carried through to CRM for traceability. |
+
+### sync-items forms
+
+Three forms are accepted,
+all resolving to a pinned set of Perforce revisions.
+
+| Form | Example | Meaning |
+|------|---------|---------|
+| Label | `"@label1"` | Sync at a Perforce label. A bare `@name` applies the label across the entry's mapped paths. |
+| Depot path with revision | `"//component/rel/def/1.0/...@12345"` | Sync a specific depot path pinned to a changelist. Use when no label exists or a precise changelist is required. |
+| Bare label name | `"multiplemappinglabel123"` | Equivalent to the `@`-prefixed form. The leading `@` is optional. |
+
+An entry may list multiple `sync-items`.
+
+Prefer labels over raw changelists.
+Labels are what Aris updates
+when it refreshes a manifest with the latest revisions to build,
+so a manifest pinned to a changelist will not pick up new submissions.
+
+### mappings semantics
+
+`from` is a depot path on the resolved remote.
+`to` is where those files appear in the build workspace.
+Both use Perforce `...` wildcard syntax and must agree —
+a `...` on `from` needs a corresponding `...` on `to`.
+
+An entry may declare multiple mappings,
+which is needed in two situations:
+
+- One component's depot tree fans out to several workspace locations.
+- Several depot trees converge into one workspace directory.
+    In the example above,
+    `//component/rel/def/1.0/bin/...` and `//component/rel/abc/1.0/bin/...`
+    both map to `//%Client%/wlan_proc/bin/...`.
+
+> [!WARNING]
+> Convergent mappings make file-level collisions possible.
+> Ordering within `mappings` does not disambiguate them,
+> so the converging depot trees must not contain overlapping filenames.
+
+### The %Client% placeholder
+
+`%Client%` in a `to` path is substituted at sync time
+with the Perforce client name allocated for the build.
+Manifests therefore stay client-agnostic,
+and the same manifest can be synced by any build without edits.
+That is what makes a manifest commit reusable and reproducible.
+
+Write it as `//%Client%/...`.
+It is only meaningful in `mappings[].to`, never in `from`.
+
+### The x- prefix
+
+An `x-` prefix marks a field carried for downstream consumers
+rather than interpreted by the sync logic.
+`x-component-name` is the logical component identity
+used for Product to SI to Component lineage.
+The sync itself does not depend on it.
+
+The prefix follows the OpenAPI extension convention,
+and signals that adding new `x-` fields will not break a manifest consumer.
+
+## ProductManifest
+
+A `ProductManifest` defines which SI binaries a product build fetches,
+and which GLUE source it syncs.
+
+```yaml
+version: 1.0
+kind: ProductManifest
+metadata:
+  name: "Hawi.LA.1.0"
+  client: "STD.INT"
+  description: "Product manifest for Hawi.LA.1.0 — full chipset integration"
+
+workspace: "//snowcone/Hawi.LA.1.0-Test"
+
+spec:
+  # Git source
+  - type: git
+    name: "GLUE.LA.2.1"
+    build-id: "GLUE.LA.2.1-00091-STD.INT-1"
+    manifest:
+      repository: "qswat/manifests/GLUE/"
+      revision: "refs/tags/GLUE.LA.2.1-91"
+      file: "default.xml"
+      canonical-server: "Review Android"
+      vcs-server: "ssh://review-android.quicinc.com:29418/"
+    workspace: "common/glue"
+    metadata:
+      si-mapping: "glue"
+      bid-mapping: "glue=consolidate"
+
+  # Perforce source
+  - type: "perforce"
+    name: "GLUE.LA.2.1"
+    build-id: "GLUE.LA.2.1-00091-STD.INT-1"
+    manifest:
+      revision: "GLUE.LA.2.1-91"
+      file: "default.yaml"
+      vcs-server: "qctp401:1666"
+      depot-path: "//source/qswat/manifests/GLUE/"
+    workspace: "common/glue"
+    metadata:
+      si-mapping: "glue"
+      bid-mapping: "glue=consolidate"
+
+  # Filer source — prebuilt tree on a network share
+  - type: filer
+    name: "KERNEL.PLATFORM.6.0"
+    client: kernel
+    path: "//snowcone/KERNEL.PLATFORM.6.0-04801-kernel-1"
+    metadata:
+      kernel-bid: "kernel.1.1"
+      si-mapping: "apps_kernel"
+    sync-options:
+      - skip: true
+
+  # CRM build — resolved by build ID, no path given
+  - type: crm-build
+    name: "KERNEL.PLATFORM.6.0"
+    build-id: "KERNEL.PLATFORM.6.0-02900-kernel.1-1"
+    metadata:
+      si-mapping: "apps_kernel"
+      bid-mapping: "apps_kernel_bid=consolidate"
+    sync-options:
+      - skip: false
+```
+
+### Composition entries
+
+Unlike an `ImageManifest`, where every `spec` entry is a Perforce sync,
+a `ProductManifest` `spec` is a heterogeneous list.
+Each entry declares one product ingredient,
+and its `type` determines which other fields apply.
+
+There is no separate split between sources and composition.
+Source-synced GLUE and binary-fetched SIs are siblings in the same list,
+distinguished only by `type`.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `type` | string | yes | Ingredient kind. Selects which type-specific fields apply. |
+| `name` | string | yes | SI or component name, for example `GLUE.LA.2.1`. |
+| `build-id` | string | type-dependent | Full `NAME-revision-client-spin` identifier. |
+| `workspace` | string | no | Destination directory, relative to the top-level `workspace` root. |
+| `metadata` | object | no | Mapping hints for the product build. |
+| `sync-options` | list | no | Per-entry sync behavior, for example `- skip: true`. |
+
+### Entry types
+
+| `type` | Resolved by | Type-specific fields |
+|--------|-------------|----------------------|
+| `git` | Repo manifest in a Git remote | `manifest.repository`, `manifest.revision`, `manifest.file`, `manifest.canonical-server`, `manifest.vcs-server` |
+| `perforce` | Manifest file in a Perforce depot | `manifest.depot-path`, `manifest.revision`, `manifest.file`, `manifest.vcs-server` |
+| `filer` | Prebuilt tree on a network share | `path`, `client` |
+| `crm-build` | CRM lookup by build ID | `build-id`, with no path — CRM resolves the artifact location |
+
+`git` and `perforce` are source entries:
+the build syncs and compiles them.
+`filer` and `crm-build` are binary entries:
+prebuilt output is fetched, not rebuilt.
+
+### The nested manifest block
+
+For `git` and `perforce` entries,
+`manifest` points at _another_ manifest —
+the repo manifest describing that component's own source layout.
+A `ProductManifest` does not enumerate individual repos.
+It delegates to the component's manifest at a pinned revision.
+
+| Field | Applies to | Description |
+|-------|-----------|-------------|
+| `repository` | `git` | Repo path holding the manifest, for example `qswat/manifests/GLUE/`. |
+| `depot-path` | `perforce` | Depot path holding the manifest. |
+| `file` | both | Manifest filename. `default.xml` for repo, `default.yaml` for Perforce. |
+| `revision` | both | The pin: a Git ref such as `refs/tags/GLUE.LA.2.1-91`, or a Perforce label such as `GLUE.LA.2.1-91`. |
+| `vcs-server` | both | Server endpoint. |
+| `canonical-server` | `git` | Which Git host — `Review Android` or GitHub Enterprise. Both may host the same repo. |
+
+Because `revision` is a tag or a label rather than a branch,
+a `ProductManifest` commit resolves to exactly one source tree on re-sync.
+
+Note that `vcs-server` is inlined per entry here,
+unlike the named `remotes` block in an `ImageManifest`.
+The two manifest kinds do not currently share the remote-declaration convention.
+
+### metadata mappings
+
+`metadata` carries the wiring
+between an ingredient and the product build's own configuration.
+
+| Field | Aris UI label | Description |
+|-------|---------------|-------------|
+| `si-mapping` | PL mapping | Product workspace directory this SI occupies, for example `modem` or `apps_kernel`. |
+| `bid-mapping` | BID value | Build config variable assignment, for example `glue=consolidate`. Maps the SI to a product build ID variable. |
+| `kernel-bid` | — | Kernel-specific build identifier, on kernel entries. |
+
+Other keys may appear.
+`metadata` is a pass-through to the product build rather than a closed set.
+
+### sync-options
+
+`sync-options` is a list of behavior flags.
+
+`- skip: true` declares an ingredient without syncing it.
+The entry stays documented in the composition for traceability
+while the build skips fetching it,
+which matters when a prebuilt tree is already staged in the workspace.
+
+## Registering the manifest in PCM
+
+Defining the manifest is not enough on its own.
+The same manifest must be registered in PCM
+against the SI or the SP-Client that will build from it.
+
+Aris reads the registered manifest at bringup
+to determine the composition,
+and the `validate-manifest` workflow step checks each build's composition
+against what PCM holds.
+
+When you bring up from a CRM reference build instead,
+you do not author the manifest yourself.
+Aris converts the PLF and CSpec of that build into a manifest
+and commits it to the location defined in PCM for you,
+so the build still runs from a registered manifest commit.
+
+![Registering an ImageManifest in PCM](./images/pcm-manifest-registration-SI.png)
+
+![Registering a ProductManifest in PCM](./images/pcm-manifest-registration-SP.png)
+
+## Backwards compatibility
+
+Nothing downstream of the build has to change when an SI or SP-Client moves to Coral.
+
+- PLF and CSpec files are still generated at build time
+    and checked into a Perforce location.
+- BRFX files are still generated.
+- Consumers that read PLF, CSpec, or BRFX continue to work unchanged.
+
+The manifest replaces PLF and CSpec as the _source of truth_ for composition.
+It does not remove them as _build outputs_.

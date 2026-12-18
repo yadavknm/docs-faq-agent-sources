@@ -1,0 +1,46 @@
+---
+title: AU VF API
+id: au-vf
+---
+
+# {frontmatter.title}
+
+- **Summary**
+  - Generates an AU VF file based on a given versioned manifest for use by the Blacklisting system.
+  - Ignores projects configured as `noship-include-in-cvv` and projects from external servers while generating the AU VF file. Only projects with `remote` set to `quic`, `keystone`, `git-android`, or `qca` are considered internal.
+  - Ignores projects configured as `thirdparty.readonly` while generating the AU VF file.
+
+## Examples
+
+> - The `rev` value must be a ref to a commit that contains a manifest file `versioned.xml`, and every `project.revision` in that file must be a commit-id SHA.
+> - The caller can use either `cgsn` or `host` to specify the Gerrit server. `cgsn` is preferred.
+> - The caller can provide the default manifest path via the `default_mf` parameter. `default.xml` is used if `default_mf` is not provided.
+
+```bash
+service_host=git-findcr.qualcomm.com
+service_port=443
+host=review-android.quicinc.com
+cgsn=ReviewAndroid
+mf_project=platform/manifest
+au=AU_LINUX_ANDROID_LA.UM.0.0.06.00.01.197.378
+default_mf=au/default.xml
+
+curl --insecure "https://$service_host:$service_port/api/rest/au_vf?cgsn=$cgsn&project=$mf_project&rev=$au" > ./rest.out-cgsn
+curl --insecure "https://$service_host:$service_port/api/rest/au_vf?host=$host&project=$mf_project&rev=$au" > ./rest.out-host
+curl --insecure "https://$service_host:$service_port/api/rest/au_vf?host=$host&project=$mf_project&rev=$au&default_mf=$default_mf" > ./rest.out-host
+
+head -10 ./rest.out-host
+```
+
+```text
+AU: AU_LINUX_ANDROID_LA.UM.0.0.06.00.01.197.378
+
+name: abl/tianocore/edk2
+path: bootable/bootloader/edk2
+branch: e443156544be26dddc96885e2d5dfb32f5fd3041
+commit id: e443156544be26dddc96885e2d5dfb32f5fd3041
+revision: e443156544be26dddc96885e2d5dfb32f5fd3041
+upstream: uefi.lnx.1.0-rel.1.0
+100644 blob 821ed66862cf5fbd235863744b0ea93b1f5944bf    .gitignore
+100644 blob 74a0ea17a96a6b1a21aa31d4dd53d5c5f612970a    AndroidBoot.mk
+```

@@ -1,0 +1,117 @@
+---
+title: Requeue Evaluation Requests
+---
+
+# {frontmatter.title}
+
+Requeue lets you retry completed evaluation requests. Whether a build failed, timed out, or you want to re-run with different settings, you can requeue one or more requests without creating new ones from scratch.
+
+## When to Use Requeue
+
+- A build failed and you want to retry it
+- A build timed out and you want to retry with a higher timeout
+- A build succeeded but you want to re-run it with different settings (e.g., force a full build)
+- Multiple requests from the same workflow run failed and you want to retry them together
+
+## Who Can Requeue
+
+Any evaluation request in **Processed** status can be requeued. It does not matter whether the previous workflow run succeeded, failed, or was aborted.
+
+Requests in other statuses (Queued, Locked, Processing, Removed) cannot be requeued.
+
+**Requeue** is available on the page of the root workflow run for every trigger mode, including runs triggered by an automated Gerrit task schedule. To requeue a sub-workflow run, requeue its root run.
+
+## Simple Requeue
+
+Select one or more completed evaluation requests and click **Requeue**. No configuration changes needed.
+
+![Requeue dialog showing a single request selected](../../images/requeue/requeue_1.png)
+
+**What happens:**
+- Each request moves back to **Queued** status
+- The trigger mode is set to **Retry**
+- If multiple requests are requeued together, they are grouped into a **batch** and launch together in one workflow run
+- The dispatcher picks them up and runs them with the same configuration as before
+
+ ![Request in Queued status after simple requeue](../../images/requeue/requeue_2.png)
+
+### Gerrit Changes: Verified Is Reset First
+
+When the selected requests include Gerrit changes, a simple requeue first clears Coral's Verified bits for those changes, so Gerrit Queuer can evaluate them again. The **Requeue** dialog notes this before you confirm.
+
+1. Coral checks that every selected Gerrit change has a valid change number and patchset. If one does not, it reports the problem and sends nothing.
+2. Coral resets Verified for each Gerrit change and patchset in the selection, using the workflow name as the check name. A change shared by several selected requests is reset once. Changes from other source types are not reset.
+3. Only when every reset succeeds does Coral requeue the selected requests. While this happens, the confirm button shows **Resetting Verified...** and then **Requeuing...**, and the dialog cannot be closed or changed.
+
+If any reset fails, no requeue request is sent. The dialog stays open with your selection and shows **Unable to requeue** with the changes that failed and the reason. Fix the problem or change the selection, then select **Requeue** again.
+
+**Requeue (Advanced)** does not reset Verified. To reset Verified without requeuing, use **Reset Verified** on the run page ([Documentation](/coral/workflow-platform/features/improved-workflow-run-page#reset-verified-for-gerrit-changes)). For the Gerrit-side behavior, see [Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration#reset-verified).
+
+## Advanced Requeue
+
+If you need to change settings before retrying, you can provide overrides when requeuing. This is called an **advanced requeue**.
+
+You can override anything in the **Workflow Configuration** — this includes all build details such as build command, build timeout, parallelism, build mode, input values, and any other configuration your workflow supports. You can also override the **Source Specification** to change source branches or other source settings.
+
+Click the dropdown arrow next to the **Requeue** button and select **Requeue (Advanced)** to open the advanced requeue panel.
+
+![Requeue Advanced option in the dropdown menu](../../images/requeue/requeue_3.png)
+
+### How It Works
+
+When you provide overrides, the system:
+
+1. Compares your changes against the **current workflow configuration** in the database
+2. Calculates a **diff** containing only what changed — not the full configuration, just the delta
+3. Stores the diff with the evaluation request
+4. Dispatches it **individually** (not batched with other requests) so it runs with your custom settings applied on top of the base workflow configuration
+
+Because the diff is calculated against the current workflow configuration, if the workflow configuration was updated between your original run and the requeue, the diff reflects the difference from the **latest** base configuration.
+
+The **Review** step in the advanced requeue panel shows a side-by-side diff of the changes you are applying before you submit.
+
+![Advanced requeue review panel showing workflow diff with build.timeout changed](../../images/requeue/requeue_4.png)
+
+### Save Config on Success
+
+Enable this option if you want your configuration changes to become the new default for the workflow.
+
+- **Run succeeds** → Your changes are permanently saved to the workflow configuration. All future evaluation requests use the new settings automatically.
+- **Run fails** → Nothing changes. The workflow keeps its original configuration.
+
+This is useful when you discover the right settings through a retry and want them to stick without separately updating the workflow.
+
+## Batching During Requeue
+
+When you requeue multiple requests together, the system groups them for efficient dispatch:
+
+- **All normal requests** (no overrides) → Grouped into one batch, launched together in one workflow run
+- **Requests with overrides** (advanced) → Each launches individually in its own workflow run, since each has a different configuration
+- **Mix of both** → Normal requests are batched together, advanced requests launch individually
+
+A batch is only created when multiple requests without overrides are requeued together.
+
+![Bulk requeue dialog showing two requests selected with the same batch name](../../images/requeue/requeue_5.png)
+
+## Queue and Source Locking
+
+Requeue respects locks. The status of each requeued request is determined by checking locks in order:
+
+1. If the **workflow queue is locked** → request gets **Locked** status. It stays in the queue but does not dispatch until the queue is unlocked.
+2. If a **source used by the request is paused** → that specific request gets **Locked** status. Other requests using active sources get **Queued** and dispatch normally.
+
+This prevents requeued requests from running against locked or paused resources.
+
+> For more details on source pausing, see [Source-Level Pausing](/coral/continuous-integration/features/source-level-pausing).
+
+## Dependencies
+
+When you requeue an evaluation request, the system automatically checks its full dependency chain. If a dependency is also in a terminal state and part of the same workflow run, it is automatically included in the requeue.
+
+**Example:**
+- Request B depends on Request A
+- Both are in a terminal state (completed) in the same workflow run
+- You requeue only Request B
+- You don't need to manually select Request A — the system detects and includes it automatically, and the dependency chain re-executes in the correct order
+
+If the dependency was already succeeded or is in an active state, it is not included.

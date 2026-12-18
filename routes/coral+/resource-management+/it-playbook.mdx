@@ -1,0 +1,1223 @@
+---
+title: IT Playbook
+id: it-playbook
+---
+
+# Coral Host Onboarding — IT Playbook
+
+## Coral Resource CLI Binary Locations
+
+The Coral Resource CLI executable (`coral-resource` on Linux; `coral-resource.exe` on Windows) is copied from the site-specific filer. Use the matching filer share or Linux host path below. Paths are shown without an environment subdirectory.
+
+| Sites | Filer share | Linux host filer path |
+|---|---|---|
+| San Diego, Las Vegas | `\\snowcone\baas\` | `/prj/qct/baas/` |
+| Hyderabad | `\\crmhyd\baas\` | `/prj/qct/hyd/baas/` |
+| Bangalore | `\\stellar\baas\` | `/prj/qct/blr/baas/` |
+
+**Audience:** IT engineers responsible for onboarding and operating Coral build hosts.
+**Purpose:** Step-by-step operational runbook. Copy-paste commands. Real error signatures. Escalation rules.
+**Last updated:** 2026-09-24
+
+---
+
+## Teams Referenced in This Playbook
+
+Three teams share responsibility for Coral build hosts:
+
+- **IT team** — Owns host lifecycle: provisioning, patching, running `coral-resource`, adding/removing from pools, first-line triage. You are on this team.
+- **BaaS team** — Owns the Coral control plane: resource portal, APIs, database, mTLS certificate, log service, the `coral-resource` CLI itself, and the Jenkins controllers. Escalation counterpart when the host looks healthy but the control plane misbehaves.
+- **App teams** — Customers who use the hosts you onboard. Examples: LINT, ARIS, PW, QSDK, CRM. Each app team owns one or more Coral organizations, drives onboarding requests for their pool, and has admin rights within its own org (can self-serve remove-from-pool in emergencies).
+
+---
+
+## 1. Overview
+
+You are about to register a build host with the Coral platform using the `coral-resource` CLI. The CLI is copied from a filer and run on the target host as your non-root Qualcomm user; it elevates only the sub-steps that require administrator access. It performs the full onboarding: MDB metadata discovery, mTLS certificate deployment, filer mount setup, Jenkins agent install, Fluent Bit install, CLI binary install, and healthcheck. Your job is to follow the happy-path flow, read the output, react to failures using the tables in this document, and escalate to the BaaS team when the error signature points at the control plane rather than the host.
+
+Read the workflow diagram before you start. `register` is **not** idempotent — if the backend registration succeeded but a later host-side step failed, do **not** re-run `register` (the backend will reject the duplicate). Use `doctor` instead (Section 6 and [FAQ](#9-faqs)).
+
+![Onboarding Workflow](./images/Coral.Host-Onboarding-Workflow.drawio.png)
+
+### 1.1 Hosts, Instances, and Runners — the concept you need before step 1
+
+Coral separates the **host** (the physical or virtual machine) from the **instance** (sometimes called a **runner**). One host can carry **multiple instances**, each owned by a different Coral organization. This means the same hardware can serve multiple app teams without re-provisioning.
+
+| Term | Meaning |
+|---|---|
+| Host | The machine. It has an OS, a hostname, filer mounts, service accounts, and (after onboarding) a Jenkins agent stack and Fluent Bit. |
+| Instance (a.k.a. runner) | A logical resource registered in Coral, tied to one organization. Holds per-instance config: labels, max concurrent workflows, disk size, description, active flag. |
+
+Key rules:
+
+- **`--name` on `coral-resource` is the instance name, not the hostname.** Omit `--name` and the CLI defaults to the host's FQDN.
+- **Instance names are globally unique across every Coral organization.** Once a name is taken, it cannot be reused, even if the original instance is deleted. Pick a stable, descriptive name.
+- **Host-level setup is shared and installed only once.** The Jenkins agent services, Fluent Bit service, mTLS certificate, `/usr/local/bin/baas*` CLIs, filer mounts, and duty-installed packages are host-level artifacts. Registering a second instance on the same host does not reinstall or duplicate any of that.
+- **Per-instance config is independent.** Labels, concurrent-workflow caps, and pool membership are all tracked against the instance, so org A's pool decisions do not affect org B's instance on the same host.
+
+You will usually onboard with one instance per host (the common case, where `--name` defaults to the hostname). If you are adding a second organization to an existing host, you will explicitly pass `--name <new-instance-name> --organization <org-b>`, and the CLI skips the host setup steps since they are already in place.
+
+## Coral Resource CLI 1.8.0: CCE Support
+
+Version 1.8.0 supports registering, configuring, and maintaining Coral Resource hosts in Customer Controlled Environments (CCE). The CLI detects CCE hosts from MDB, applies CCE-specific provisioning and security settings, and configures Jenkins agents to communicate over WebSocket. Both `register` and `doctor` support CCE hosts on Linux and Windows.
+
+### CCE host detection and MDB requirements
+
+Before running `register` or `doctor`, verify that the MDB command-line tool is installed, available in `PATH`, and reachable through the corporate network or VPN. The CLI uses MDB to collect host metadata.
+
+The following MDB properties are required:
+
+| MDB property | Purpose |
+|---|---|
+| `site` | Identifies the host location and supports filer/share resolution. |
+| `site_local` | Determines whether the host is CCE or Qualnet. |
+| `os_system` | Determines the platform, such as Windows or Linux. |
+| `os_distribution` | Identifies the operating-system distribution for registration and setup. |
+
+CCE is identified when `site_local` is one of these values, case-insensitively:
+
+- `wolf`
+- `falcon`
+- `crane`
+- `lion`
+
+`site_local` is especially important. If it is missing or incorrect, the host may be classified as Qualnet and receive the wrong duty package, storage paths, certificate permissions, and Jenkins configuration. Architecture, IP address, and memory are detected locally by the CLI.
+
+For `register` to succeed, all required MDB properties must be present and valid. `doctor` performs the same metadata discovery and also requires the host to already have a registered Coral Resource instance.
+
+### CCE-specific provisioning
+
+CCE hosts are treated as network-isolated environments:
+
+- Linux hosts use the CCE duty package, `coral.cce.op.server.setup`.
+- CCE Linux hosts use the flat NFS filer layout without a Qualnet site prefix.
+- Fluent Bit is installed from a pre-staged `.deb` package on the filer. If automatic package resolution is not available, provide the path with `--fluent-bit-deb-path`.
+- Windows CCE hosts do not attempt Internet downloads for required tools such as `curl.exe`; required tools must be available from the filer.
+- CCE certificate access groups are applied automatically:
+
+  | Environment | Cert access group |
+  |---|---|
+  | Production | `access.sw.qswat.bi.coral.baas.wf.cce.prd` |
+  | Development and staging | `access.sw.qswat.bi.coral.baas.wf.cce.np` |
+
+### Jenkins integration
+
+CCE Jenkins agents use WebSocket transport. No JNLP tunnel is required.
+
+The CLI obtains the assigned Jenkins controllers from the Resource API and resolves the applicable CCE account and region settings. Backend configuration must provide Jenkins controller metadata with the CCE containment label, the controller base URL, provider, cloud account, region, and a CCE-scoped transport setting of `websocket` using `JenkinsAgentTransport` or the supported compatibility setting.
+
+During registration, the assigned controller list is persisted for the host. During `doctor`, the CLI retrieves the host's registered instances and reconstructs the assigned controller list before repairing Jenkins services.
+
+If no controllers are assigned, registration and the remaining doctor stages can continue, but Jenkins hookup is skipped. The host will not execute jobs until controllers are assigned.
+
+### Doctor and health checks
+
+The CCE-aware `doctor` command can repair CCE duty and baseline provisioning, certificates, Jenkins controller registration and WebSocket agent services, Fluent Bit, workspace cleanup, system labels and host metadata, and Jenkins service/connectivity health.
+
+Health checks verify the expected controller roster, agent count, configured transport, and observed network connection. Jenkins services are recreated when their controller URL or transport configuration changes.
+
+---
+
+## 2. Prerequisites Checklist
+
+Work through this list **before** opening the Coral Portal. Skipping an item here is the most common cause of avoidable escalations.
+
+### 2.1 Portal Access
+
+| Environment | URL |
+|---|---|
+| Production | `https://qswat.qualcomm.com/coral/{Org}/resources` |
+| Staging | `https://qswatstg.qualcomm.com/coral/{Org}/resources` |
+
+Replace `{Org}` with the target organization name (e.g., the app team's Coral org).
+
+### 2.2 Host Access
+
+- [ ] SSH (Linux) or RDP (Windows) access to the target host as **your Qualcomm user** — not root.
+- [ ] Sudo (Linux) or Administrator (Windows) rights available to that user. Verify with `sudo -v` on Linux. You will be prompted for your password mid-run when the CLI internally needs to elevate for package installs, systemd unit writes, and `/etc/ssl/private` writes.
+- [ ] **Do not run `coral-resource` directly under `sudo` or as `root`.** The CLI authenticates your Qualcomm identity against the target Coral organization; root fails that check. The CLI elevates only the specific sub-steps that need it.
+- [ ] Network egress from the host to the Apigee edge (port 443). If the host is in a restricted network segment, confirm with the network team before starting.
+
+### 2.3 Qlist Membership
+
+To run `coral-resource` commands against the resource service, your account (or your team's service account) must be a member of the appropriate **Resource Admin** access list for the target environment:
+
+| Environment | Access List |
+|---|---|
+| Production | `access.sw.qswat.coral.resource.prd.admin` |
+| Non-production (staging/dev) | `access.sw.qswat.coral.resource.np.admin` |
+
+
+### 2.4 Host OS and Runtime
+
+- [ ] **Linux:** Ubuntu 18.04 or later. Check with `lsb_release -a`.
+- [ ] **Windows:** Windows Server 2019 or later.
+- [ ] **Architecture:** AMD64 / x86_64 is supported today. **ARM support is coming in a future release** — do not onboard ARM hosts yet.
+
+### 2.5 Service Accounts
+
+Both service accounts in the target tier must exist on the host before onboarding. The `_alt` account is used as a failover / rotation partner, so both are required:
+
+| Environment | Accounts (both must exist) |
+|---|---|
+| Production | `waaswfqualprdsvc` and `waaswfqualprdsvc_alt` |
+| Staging | `waaswfqualtstsvc` and `waaswfqualtstsvc_alt` |
+
+Verify on Linux:
+
+```bash
+getent passwd waaswfqualprdsvc waaswfqualprdsvc_alt
+```
+
+Verify on Windows (PowerShell):
+
+```powershell
+Get-LocalUser -Name waaswfqualprdsvc
+Get-LocalUser -Name waaswfqualprdsvc_alt
+```
+
+If either account is missing, file a ticket with the corporate identity team first — do not proceed.
+
+### 2.6 Filer Mount Smoke Test
+
+Linux:
+
+```bash
+ls /prj/qct/baas/       # if the host is in Lasvegas or Sandiago
+ls /prj/qct/hyd/baas/   # if the host is in Hyderabad
+ls /prj/qct/blr/baas/   # if the host is in Bangalore
+```
+
+Windows:
+
+```cmd
+dir \\snowcone\baas\
+```
+
+If the mount is missing or times out, fix it before running the CLI. The CLI needs the filer to copy the runtime and to populate `/mnt/baas-efs/*`.
+
+For a CCE host, verify the approved flat filer/share layout for that environment. CCE Linux paths do not include a Qualnet site prefix; do not substitute a Qualnet path when validating a CCE host.
+
+### 2.7 Disk Space
+
+- [ ] At least 100 GB free on the host.
+
+### 2.8 Application Team Requirements (IT ↔ App Team Scope — Outside BaaS)
+
+Coral and BaaS configure the host only for the Coral / Jenkins execution stack (mTLS cert, Fluent Bit, Jenkins agents, filer mounts, the `baas-*` CLI suite). They do **not** own app-team-specific host customization — additional packages, language runtimes, container tooling, or anything else a particular app team's workflows depend on.
+
+Examples (not exhaustive):
+
+- **Docker** — installation, duty configuration, daemon tuning (if the app team's workflows run docker-in-docker or otherwise need the daemon).
+- **Language runtimes** — specific versions of Python, Perl, Node, Ruby, etc.
+- **App-specific CLIs and build tools** — simulators, linters, vendor toolchains, custom scripts.
+- **Shared files, credentials, or license-server clients** the app team expects to find on the host.
+
+Ownership model:
+
+| Party | Role |
+|---|---|
+| **App team** | Defines the host-requirements list for its pool and validates that its workflows function once IT applies them. |
+| **IT** | Implements and maintains those requirements on the host — before onboarding, during onboarding, and throughout the host lifetime. |
+| **BaaS team** | Not involved. Does not install, configure, or maintain app-team-specific software. |
+
+**Action for the IT engineer running this playbook:** before you run `coral-resource`, confirm with the requesting app team that their host-customization requirements are ready (or plan to apply them after Coral onboarding completes). These requirements are governed by a separate IT ↔ App-Team agreement, not by the IT ↔ BaaS SLA that the rest of this playbook describes.
+
+### 2.9 Docker / containerd Symlink Validation (Mandatory)
+
+Coral workflows that use container tooling depend on Docker and containerd writing their working data to `/local/mnt/workspace/`. Without the symlinks below, those writes land on the root filesystem, consuming boot disk rather than the provisioned workspace volume, and causing hard-to-diagnose disk-full failures during builds.
+
+**Both symlinks are mandatory for all newly onboarded Linux hosts. Validate them before running `coral-resource register`.**
+
+#### Required symlinks
+
+| Symlink (source) | Target |
+|---|---|
+| `/var/lib/containerd` | `/local/mnt/workspace/containerd` |
+| `/var/lib/docker` | `/local/mnt/workspace/docker` |
+
+#### Validation steps
+
+```bash
+# Check that both symlinks exist and point to the correct target
+readlink -f /var/lib/containerd
+readlink -f /var/lib/docker
+```
+
+Both commands must return `/local/mnt/workspace/` (or a subdirectory of it, if the directory was pre-created there). If either command returns a non-symlink path or errors, create the symlink as described below.
+
+#### Creating missing symlinks
+
+Before creating the symlinks, check whether the host has a Docker duty installed. You will know this from the host's duty membership — if you are unsure, ask the respective IT who originally provisioned the host.
+
+**Two paths depending on the result:**
+
+---
+
+**Path A — No Docker duty installed**
+
+You can create the symlinks directly. Stop both services first — modifying live directories while the daemons are running corrupts state.
+
+If `/var/lib/containerd` or `/var/lib/docker` already exists as a real directory (not a symlink), move its contents to the workspace volume before creating the symlink:
+
+```bash
+# Stop services
+sudo systemctl stop docker containerd
+
+# Move existing data to workspace volume, then symlink
+sudo mv /var/lib/containerd /local/mnt/workspace/containerd
+sudo ln -s /local/mnt/workspace/containerd /var/lib/containerd
+
+sudo mv /var/lib/docker /local/mnt/workspace/docker
+sudo ln -s /local/mnt/workspace/docker /var/lib/docker
+
+# Restart services
+sudo systemctl start containerd docker
+
+# Confirm Docker is operational
+sudo systemctl is-active docker containerd
+sudo docker info
+```
+
+If the directories do not yet exist (fresh provisioning), create symlinks directly without a move step:
+
+```bash
+sudo systemctl stop docker containerd
+
+sudo mkdir -p /local/mnt/workspace/containerd /local/mnt/workspace/docker
+sudo ln -s /local/mnt/workspace/containerd /var/lib/containerd
+sudo ln -s /local/mnt/workspace/docker /var/lib/docker
+
+sudo systemctl start containerd docker
+sudo docker info
+```
+
+---
+
+**Path B — A Docker duty is already installed**
+
+Do **not** create the symlinks manually. Manual changes will be overwritten the next time the duty runs, putting the host back into the broken state.
+
+Instead, work with the IT team or the owner of that Docker duty to update it so the symlink creation is included as part of the duty's configuration. This ensures the change is applied consistently and survives future duty runs. Until the duty is updated, treat the host as not ready for onboarding — do not proceed with `coral-resource register`.
+
+If you are unsure who owns the duty, escalate to the app team that requested the host (Section 2.8). 
+
+---
+
+#### Post-creation checklist
+
+- [ ] `/var/lib/containerd` is a symlink pointing into `/local/mnt/workspace/`.
+- [ ] `/var/lib/docker` is a symlink pointing into `/local/mnt/workspace/`.
+- [ ] `sudo docker info` exits 0 with no errors.
+- [ ] `sudo systemctl is-active docker containerd` returns `active` for both.
+- [ ] The Docker service was restarted after creating or confirming the symlinks.
+
+Communicate this requirement to all IT engineers and teams responsible for provisioning CORAL resources. Do not skip this step — missing symlinks will not cause `coral-resource register` to fail, but they will cause disk exhaustion during production workflows and require post-onboarding remediation.
+
+---
+
+## 3. Step-by-Step Onboarding (New Host)
+
+### 3.1 Open the Coral Portal
+
+1. Navigate to the portal URL for the target environment (see Section 2.1).
+2. Select the target organization.
+3. Click **Add Build Host**.
+
+### 3.2 Copy the CLI Binary to the Host
+
+Linux:
+
+```bash
+cp /prj/qct/baas/coral-resource ./       # if the host is in Lasvegas or Sandiago
+chmod +x ./coral-resource
+```
+
+If the host is in Hyderabad or Bangalore, prefer the site-local filer path for faster transfer:
+
+```bash
+cp /prj/qct/hyd/baas/coral-resource ./   # Hyderabad
+cp /prj/qct/blr/baas/coral-resource ./   # Bangalore
+```
+
+Windows (PowerShell, run as Administrator):
+
+For Windows Operating System Version &gt; Windows Server 2016  :
+
+```powershell
+Copy-Item -Path \\snowcone\baas\coral-resource.exe -Destination .\coral-resource.exe
+```
+
+For Windows Operating System Version &lt;= Windows Server 2016  :
+
+```powershell
+Copy-Item -Path \\snowcone\baas\coral-resource-legacy.exe -Destination .\coral-resource.exe
+```
+
+Verify the binary:
+
+```bash
+./coral-resource --help
+```
+
+> **Tip: `--help` is the authoritative reference.** Run `./coral-resource --help` to list every supported subcommand and the global flags. Append `--help` to any specific verb (for example `./coral-resource register --help`, `./coral-resource update --help`, `./coral-resource doctor --help`) to see that verb's flags, defaults, and inline documentation. The CLI binary ships self-contained help — treat it as the source of truth if anything in this playbook looks out of date with your copy of the binary.
+
+### 3.3 Generate the Register Command
+
+The portal asks for the target organization and per-instance config (concurrent-job cap, disk size, description). It then generates a CLI command that looks like this:
+
+```bash
+./coral-resource register \
+  --organization LINT \
+  --maximum-concurrent-jobs 5 \
+  --disk-size-in-gb 1500 \
+  --description "build host for LA.Vendor" \
+  --verbose
+```
+
+> Run `./coral-resource register --help` for the full list of available flags and their defaults.
+
+**What the CLI infers automatically (do not pass these):**
+
+- **`--platform`** — auto-detected from the host OS.
+- **`--architecture`** — auto-detected from the host CPU.
+- **`--name`** — defaults to the host's FQDN (`hostname -f`). Pass an explicit `--name` only when adding a second instance (different org) to an already-onboarded host.
+
+**Optional flags:**
+
+- **`--environment`** — defaults to `prd`. Pass `--environment stg` only when onboarding to the staging tier.
+- **`--labels`** — optional. Omit entirely to keep the host out of the production pool on initial register (recommended; you will add pool labels in Step 3.8 after validation). Pass a non-production label here only if you want the host placed directly into a test pool, e.g. `--labels '[{"name":"purpose","values":["validation"]}]'`.
+- **`--enable-multi-org-access`** / **`--disable-multi-org-access`** — optional, mutually exclusive. Controls whether this instance can accept jobs from organizations other than its own (`isMultiOrgAccessEnabled`). Omit both to leave the setting at the platform default. Do not pass both flags together — the CLI will error and exit.
+- **`--fluent-bit-deb-path`** — optional path to a pre-staged Fluent Bit `.deb` package. Use this for a CCE host when the CLI cannot resolve the package automatically from the filer.
+
+For a CCE host, do not try to override the containment manually. The CLI determines CCE from MDB and applies the corresponding duty package, storage layout, certificate group, and Jenkins transport.
+
+Either way, the host will not receive production work until you explicitly add production labels in Step 3.8. After validation completes you will add the proper production pool labels (`purpose=waas`, `team=<your-team>`, etc.) via `coral-resource update`.
+
+Copy the command to your clipboard or a scratch file. Do not run it yet.
+
+### 3.4 Run the Register Command
+
+> **Do not run the CLI under `sudo` or as `root`.** The CLI authenticates your Qualcomm identity against the Coral organization, and root does not pass that check. Internally the CLI will invoke `sudo` for the specific steps that need it (package install, systemd unit writes, `/etc/ssl/private` writes) and will prompt you for your password when it does — enter it when asked.
+
+Linux (as your non-root Qualcomm user, with sudo rights):
+
+```bash
+./coral-resource register \
+  --organization LINT \
+  --maximum-concurrent-jobs 5 \
+  --disk-size-in-gb 1500 \
+  --description "build host for LA.Vendor" \
+  --verbose
+```
+
+Remember: `--platform` and `--architecture` are auto-detected, `--name` defaults to the host's FQDN, and `--environment` defaults to `prd`. Pass `--name` only for a second-instance-on-same-host case, and `--environment stg` only for staging onboarding.
+
+Windows (PowerShell, run as Administrator — paste the generated command, append `.exe` to the binary name).
+
+The CLI will stream progress to stdout. Typical runtime is 3–8 minutes depending on filer latency and whether Java and other packages need to be installed.
+
+### 3.5 Expected Output — Key Success Markers
+
+A successful register produces output similar to the following. You do **not** need to see every line exactly — look for the marked success lines.
+
+```
+[coral-resource] v2.14.3
+[coral-resource] starting register for host=build-ubuntu-01 org=example-org env=prd
+[step: preflight] checking OS ... ok (Ubuntu 22.04)
+[step: preflight] checking service account waaswfqualprdsvc ... ok
+[step: preflight] checking filer /prj/qct/baas/ ... ok
+[step: preflight] checking qlist access.qswat.baas.filers.ro ... ok
+[step: preflight] checking clock skew ... ok (offset 0.2s)
+[step: preflight] checking disk space ... ok (root 142GB free, /var 88GB free)
+[step: mounts] creating /mnt/baas-efs/jobs -> /prj/qct/baas/prd/jobs
+[step: mounts] creating /mnt/baas-efs/logs -> /prj/qct/baas/prd/logs
+[step: mounts] creating /mnt/baas-efs/clis -> /prj/qct/baas/prd/clis
+[step: mounts] writing /etc/fstab entries ... ok
+[step: mounts] mounting all ... ok
+[step: pki] requesting certificate for CN=build-ubuntu-01
+[step: pki] writing /etc/ssl/private/cert-qswat-bi-waas.pem ... ok (mode 0640, owner waaswfqualprdsvc)
+[step: pki] validating cert against Apigee ... ok
+[step: packages] installing required Java runtime ... ok
+[step: packages] installing fluent-bit ... ok
+[step: clis] copying baas, baas-storage, baas-job, baas-workflow, baas-command, baas-secrets, baas-resource, baas-vcs, baas-context -> /usr/local/bin/ ... ok
+[step: jenkins] fetching controller descriptor from https://qswat.qualcomm.com/api/... ok
+[step: jenkins] downloading agent.jar ... ok (42MB)
+[step: jenkins] writing systemd unit prd-example-agent.service ... ok
+[step: jenkins] systemctl daemon-reload ... ok
+[step: jenkins] systemctl enable --now prd-example-agent.service ... ok
+[step: jenkins] waiting for agent to connect to controller ... ok (connected in 14s)
+[step: fluentbit] writing /etc/fluent-bit/streaming-fluent-bit.conf ... ok
+[step: fluentbit] systemctl enable --now streaming-fluent-bit.service ... ok
+[step: api] POST /api/resource/instance/ ... 201 Created
+[step: healthcheck] running post-register healthcheck
+[step: healthcheck]   mounts ... ok
+[step: healthcheck]   certificate ... ok (not-after 2027-04-24)
+[step: healthcheck]   jenkins-agent ... ok (active, connected)
+[step: healthcheck]   streaming-fluent-bit ... ok (active)
+[step: healthcheck]   api-reachability ... ok (200 OK from /api/resource/instance/{id})
+[coral-resource] Registered successfully. host=build-ubuntu-01 id=res_01H8X...
+[coral-resource] Jenkins agent service running: prd-example-agent.service
+[coral-resource] Healthcheck passed.
+```
+
+The three lines you are looking for at the end are:
+
+- `Registered successfully.`
+- `Jenkins agent service running: ...`
+- `Healthcheck passed.`
+
+If you do not see all three, do not proceed to labels. Go to Section 6.
+
+### 3.6 Verify in the Portal
+
+1. Refresh the portal.
+2. The host should appear in the list for the organization.
+3. Labels: **none** if you omitted `--labels` (recommended), or whatever non-production / validation label you passed. Either way, no production pool labels yet.
+
+If the portal does not show the host within 60 seconds after a successful register, see Section 6.
+
+> The Coral portal does not currently surface a live health status per host. Verification of health lives with the CLI's `healthcheck` step and the Jenkins-agent / Fluent Bit systemd services on the host itself.
+
+### 3.7 Independent Validation
+
+Before you put the host in the production pool, confirm it really works:
+
+1. Ask the app team (or use the standard validation Coral workflow) to dispatch a **no-op test Coral workflow** targeting this specific host (target it by the validation label if you passed one on register, or by explicit host name otherwise).
+2. Watch the build succeed.
+
+If the test build fails, do not add production labels. Triage using Section 6.
+
+### 3.8 Add Labels to Place the Host in the Pool
+
+Once validation passes, add the labels that make the host a job-pool member. The most common label is `purpose=waas`:
+
+Linux:
+
+```bash
+./coral-resource update \
+  --name <hostname> \
+  --labels '{"addLabels":[{"name":"purpose","values":["waas"]}]}' \
+  --comment "added to pool after validation"
+```
+
+Windows (PowerShell):
+
+```powershell
+.\coral-resource.exe update `
+  --name <hostname> `
+  --labels '{\"addLabels\":[{\"name\":\"purpose\",\"values\":[\"waas\"]}]}' `
+  --comment "added to pool after validation"
+```
+
+The `--comment` argument is required by policy and is stored in the portal's audit log. Use it to explain why this change is happening.
+
+If you need to enable or disable multi-org access on an existing instance, pass the appropriate flag alongside `--update`:
+
+Linux:
+
+```bash
+./coral-resource update \
+  --name <hostname> \
+  --enable-multi-org-access \
+  --comment "enabling multi-org access for shared pool"
+```
+
+Windows (PowerShell):
+
+```powershell
+.\coral-resource.exe update `
+  --name <hostname> `
+  --disable-multi-org-access `
+  --comment "disabling multi-org access"
+```
+
+`--enable-multi-org-access` and `--disable-multi-org-access` are mutually exclusive — passing both causes the CLI to error and exit.
+
+### 3.9 Confirm Pool Membership
+
+```bash
+./coral-resource get --name <hostname>
+```
+
+```json
+{
+  "name": "build-ubuntu-01",
+  "organization": "example-org",
+  "isActive": true,
+  "labels": [
+    { "name": "purpose", "values": ["waas"] }
+  ]
+}
+```
+
+If `labels` is missing the entry you just added, wait 30 seconds and retry. If it is still missing after two minutes, escalate to BaaS (Section 7) — label propagation is a control-plane concern.
+
+The `get` output may also include `latestComments`, containing comments for all attributes of the returned resource.
+
+---
+
+## 4. Host Maintenance / Issue Triage Workflow
+
+When you need to do OS patching, a reboot, a disk swap, or any maintenance that will make the host unavailable, pull it from the pool first so new Coral workflows stop dispatching to it. **Do not shut the host down while Coral workflows are running on it.**
+
+![Triage Workflow](./images/Coral.Host-Triage-Workflow.drawio.png)
+
+### 4.1 Get the Current Labels, Then Remove Them All
+
+First, fetch the current labels so you know exactly what to remove and what to put back later:
+
+```bash
+./coral-resource get --name <hostname>
+```
+
+Copy the entire `labels` array from the output — you will need it for Step 4.5. Then remove every label using the values you just captured:
+
+Linux:
+
+```bash
+./coral-resource update \
+  --name <hostname> \
+  --labels '{"deleteLabels":[<paste the full labels array from get>]}' \
+  --comment "OS patching"
+```
+
+Windows (PowerShell):
+
+```powershell
+.\coral-resource.exe update `
+  --name <hostname> `
+  --labels '{\"deleteLabels\":[<paste the full labels array from get>]}' `
+  --comment "OS patching"
+```
+
+If the host had multiple labels (e.g. `purpose`, `team`, `arch`), include all of them in `deleteLabels`. A host with any remaining label can still match some pool selectors, so fully clear the list to guarantee no new Coral workflows are scheduled during maintenance.
+
+### 4.2 Verify Labels Are Gone
+
+```bash
+./coral-resource get --name <hostname>
+```
+
+The `labels` array should no longer contain any of the labels you captured in Step 4.1. If any remain, wait 30 seconds and check again — propagation is usually under a minute.
+
+### 4.3 Wait for Running Workflows to Drain
+
+Do not begin maintenance until the Jenkins controller shows no running Coral workflows on this agent. Depending on the workload this may be minutes or hours.
+
+### 4.4 Perform Maintenance
+
+Do your patching, reboot, disk operation, or whatever brought you here.
+
+### 4.5 Restore Labels
+
+After maintenance completes and the host-side services are back up (`systemctl is-active streaming-fluent-bit.service` and each `*-agent.service` return `active`), re-add the exact label set you captured in Step 4.1:
+
+Linux:
+
+```bash
+./coral-resource update \
+  --name <hostname> \
+  --labels '{"addLabels":[<paste the full labels array from 4.1>]}' \
+  --comment "restored to pool after OS patching"
+```
+
+Windows (PowerShell):
+
+```powershell
+.\coral-resource.exe update `
+  --name <hostname> `
+  --labels '{\"addLabels\":[<paste the full labels array from 4.1>]}' `
+  --comment "restored to pool after OS patching"
+```
+
+---
+
+## 5. What the CLI Does to Your Host
+
+A short summary — see the [Coral Resource CLI Reference](./coral-resource-cli-reference) for the complete CCE and host-change behavior.
+
+The CLI performs these host-level changes during register:
+
+- Discovers host metadata from MDB, including site, containment, platform, and operating-system distribution. CCE is identified by `site_local` values `wolf`, `falcon`, `crane`, or `lion`.
+- Writes the mTLS cert to `/etc/ssl/private/cert-qswat-bi-waas.pem` and `/local/mnt/workspace/coral/certificate/<env>/cert-qswat-bi-waas.pem`. Cert files use environment- and containment-specific access groups: Qualnet uses `access.sw.qswat.bi.coral.baas.wf.qualnet.prd` / `access.sw.qswat.bi.coral.baas.wf.qualnet.np`; CCE uses `access.sw.qswat.bi.coral.baas.wf.cce.prd` / `access.sw.qswat.bi.coral.baas.wf.cce.np`. See the [CLI reference — Cert Stage](./coral-resource-cli-reference#cert-stage) for details. The cert can be rotated independently via `./coral-resource doctor --include cert`.
+- Refreshes the applicable Linux duty membership as a preflight during `register`: `sc.qualnet.op.pkgs` for Qualnet or `coral.cce.op.server.setup` for CCE. The membership can be re-healed later without a full repair via `./coral-resource doctor --include duty` — see the [CLI reference — Duty Stage](./coral-resource-cli-reference#duty-stage).
+- Creates three NFS mounts: `/mnt/baas-efs/jobs`, `/mnt/baas-efs/logs`, `/mnt/baas-efs/clis`.
+- Installs the required Java runtime if missing.
+- Installs Fluent Bit and writes `/etc/fluent-bit/streaming-fluent-bit.conf`; on CCE, installation uses a pre-staged filer `.deb` package and can be directed with `--fluent-bit-deb-path`.
+- Installs the CLI suite in `/usr/local/bin/`: `baas`, `baas-storage`, `baas-job`, `baas-workflow`, `baas-command`, `baas-secrets`, `baas-resource`, `baas-vcs`, `baas-context`.
+- Writes and enables three systemd services (Linux) / two systemd services + one scheduled task (Windows):
+  - `streaming-fluent-bit.service` — log shipping.
+  - `{env}-{controller_shortname}-agent.service` — Jenkins agent (for example `prd-example-agent.service`).
+  - `coral-cleanup.service` + `coral-cleanup.timer` (Linux) / `CoralCleanup` scheduled task (Windows) — workspace cleanup daemon (see Section 5.1).
+
+![Host Architecture](./images/Coral.CLI-Host-Architecture.drawio.png)
+
+### 5.2 Jenkins Agent Transport and Retry Policy (CLI 1.4.1+)
+
+**Transport.** Qualnet agents connect over **WebSocket by default**. JNLP4-connect is available as an opt-in for Qualnet hosts, controlled by a BaaS Config API setting (`JenkinsAgentTransport`) — there is no CLI flag for it. CCE agents always use WebSocket; no JNLP tunnel is required. For CCE, the CLI obtains the assigned controller roster from the Resource API during `register`, persists it for the host, and reconstructs it from registered instances during `doctor`.
+
+`doctor` detects a transport or controller-URL mismatch and recreates the affected service so it matches the current backend configuration. This is expected, not a bug, and it briefly disconnects the agent while it does so (see the caution about pulling a host from the pool before running `doctor` in Section 10). If no controllers are assigned to a CCE host, Jenkins hookup is skipped; the remaining registration or doctor stages can continue, but the host cannot execute jobs until controllers are assigned.
+
+**Retry policy.** Both platforms bound agent restarts to **5 attempts, 1 hour apart**, then stop:
+
+- Linux: `Restart=always` with `StartLimitBurst=5` in the systemd unit, plus `-noReconnectAfter 30s` passed to `agent.jar` so each start attempt gives up quickly and hands control back to systemd's restart timer rather than looping internally forever.
+- Windows: the WinSW service config carries 4× hourly `<onfailure action="restart" delay="1 hour"/>` entries followed by a terminating `<onfailure action="none"/>`, with the same `-noReconnectAfter 30s` bound on the agent process.
+
+**What this means operationally:** if a controller is down or unreachable for an extended period, the agent service will stop retrying after ~5 hours and sit `Stopped`/failed until manually restarted (`sudo systemctl start <service>` on Linux, `Start-Service <service>` on Windows) or until the next `doctor` run repairs it. This is intentional — it replaces the previous behavior of retrying indefinitely — but it means a long controller outage now requires a manual nudge to bring the agent back once the controller recovers, rather than the agent silently reconnecting on its own once the outage clears. Check `systemctl status <service>` / `Get-Service <service>` first if a host reports as disconnected; a `Stopped`/failed state past the 5-attempt window is the expected symptom of a prolonged outage, not new breakage.
+
+**Foreign / non-CLI-managed agent services.** `doctor`'s stale-service cleanup only removes agent services it can positively confirm it created (Linux matches by the unit's own `JENKINS_URL`; Windows requires a WinSW XML under the CLI's base workspace directory that invokes `jenkins-service-setup.ps1`). Anything else — including direct-java wrapper setups on hosts that predate CLI management — is logged as a warning and left alone. If you see a warning like `foreign agent service, not created by this CLI — skipping`, that is the guard working correctly; do not interpret it as a failure needing escalation.
+
+### 5.1 Workspace Cleanup Daemon
+
+The cleanup daemon runs every 10 minutes on a randomized jitter (up to 3 minutes on Linux). A bootstrap script fetches the latest cleanup logic from the BaaS Config API at runtime, so the cleanup behavior can be updated fleet-wide without re-running the CLI on each host. The daemon is installed automatically during `register` and can be repaired in isolation using:
+
+```bash
+./coral-resource doctor --include cleanup
+```
+
+#### Linux
+
+Uses a systemd service + timer pair (`coral-cleanup`). Runs as the current (non-root) Qualcomm user.
+
+| Artifact | Path |
+|---|---|
+| Bootstrap script | `/local/mnt/workspace/coral/scripts/cleanup/bootstrap.sh` |
+| Common utilities | `/local/mnt/workspace/coral/scripts/cleanup/common.sh` |
+| Environment file | `/local/mnt/workspace/coral/scripts/cleanup/.env` |
+| Systemd service | `/etc/systemd/system/coral-cleanup.service` |
+| Systemd timer | `/etc/systemd/system/coral-cleanup.timer` |
+| Logs | `/local/mnt/workspace/coral/logs/services/coral-cleanup/cleanup.log` |
+
+Useful operational commands:
+
+```bash
+sudo systemctl status coral-cleanup.timer         # Check timer status
+sudo systemctl list-timers coral-cleanup*         # Check next scheduled run
+sudo journalctl -u coral-cleanup.service          # View service logs
+sudo systemctl start coral-cleanup.service        # Trigger cleanup manually
+```
+
+Log rotation is configured via logrotate at `/etc/logrotate.d/coral-cleanup` — daily, 3 rotations retained, max 100 MB per file.
+
+#### Windows
+
+Uses the `CoralCleanup` Windows Scheduled Task. Runs as `NT AUTHORITY\SYSTEM`. Requires an elevated (Administrator) PowerShell session.
+
+| Artifact | Path |
+|---|---|
+| Bootstrap script | `E:\coral\scripts\cleanup\bootstrap.ps1` |
+| Common utilities | `E:\coral\scripts\cleanup\common.ps1` |
+| Environment file | `E:\coral\scripts\cleanup\.env` |
+| Logs | `E:\coral\logs\services\CoralCleanup\cleanup.log` |
+
+Concurrent runs are skipped, not stacked (`MultipleInstances: IgnoreNew`).
+
+Useful operational commands (elevated PowerShell):
+
+```powershell
+Get-ScheduledTask -TaskName 'CoralCleanup'                                      # Check task status
+Get-ScheduledTaskInfo -TaskName 'CoralCleanup'                                  # Check last/next run time
+Start-ScheduledTask -TaskName 'CoralCleanup'                                    # Trigger cleanup manually
+Get-Content 'E:\coral\logs\services\CoralCleanup\cleanup.log' -Tail 50         # View recent logs
+```
+
+Log rotation is handled by a separate `CoralCleanupLogRotation` scheduled task — runs daily at 02:00, rotates files over 100 MB, and purges archives older than 3 days.
+
+#### Idempotency
+
+Re-running cleanup setup (via `doctor --include cleanup`) is safe on both platforms. The setup script compares SHA-256 hashes before acting:
+
+| Condition | Action |
+|---|---|
+| Nothing changed | Skip — exits immediately |
+| Only env file changed | Update env file only; no service/task restart |
+| Only bootstrap changed | Replace bootstrap only; no service/task restart |
+| Both changed | Update both; no service/task restart |
+| Setup script itself changed | Full reinstall |
+
+The table is ordered by who owns the fix. Start at the top — most onboarding failures are host-side issues IT can resolve without BaaS help.
+
+> **CLI 1.4.1 → 1.8.0 migration note.** No host migration is required. However, `setup` no longer touches the mTLS cert — if your runbook says `doctor --include setup` to rotate the cert, change it to `doctor --include cert` (or `doctor --include setup,cert` if you want both). Cert files are now owned by an environment- and containment-specific access group; CCE hosts also use the CCE duty package and WebSocket-only Jenkins transport. See [CLI reference — Cert Stage](./coral-resource-cli-reference#cert-stage).
+
+### 6A. IT-only (host-side — fix on your own)
+
+| Error Signature | Cause | Fix |
+|---|---|---|
+| `dpkg: error: dpkg frontend lock is held by another process` | Another apt/unattended-upgrade is running | `sudo lsof /var/lib/dpkg/lock-frontend` to find PID; wait for it to finish, or kill if stale; re-run register |
+| `fluent-bit.conf: No such file or directory` | The home dir or filer path was not mounted when the step ran | Verify `/prj/qct/baas/` is mounted. If backend registration had already succeeded, run `doctor` (not `register`) to redo the host-side steps |
+| `Permission denied` writing `/etc/ssl/private/...` | Your Qualcomm user does not have sudo rights on this host, or the sudo password prompt timed out | Confirm `sudo -v` succeeds as your Qualcomm user; re-run the CLI without `sudo`. Never run `coral-resource` directly under `sudo` / as `root` — org authentication will fail. |
+| `Java not found` / `java: command not found` | Required Java runtime not installed | Re-run register — the applicable duty package installs the Java baseline; if it still fails, run `./coral-resource doctor --include duty` (Linux) to refresh duty membership, then contact the duty/package owner if the baseline is still unavailable |
+| `Java version is 1.8, minimum is 21` | Older JDK taking precedence on `PATH` | Run `sudo update-alternatives --config java` and select OpenJDK 21; re-run register |
+| `systemctl start streaming-fluent-bit failed` | Config path wrong or Fluent Bit package mismatch | `journalctl -u streaming-fluent-bit.service -n 100 --no-pager`; look for config parse errors; re-run register |
+| `coral-cleanup.timer not found` / `CoralCleanup scheduled task missing` | Cleanup stage did not run or was interrupted | Run `./coral-resource doctor --include cleanup`; verify with `sudo systemctl list-timers coral-cleanup*` (Linux) or `Get-ScheduledTask -TaskName 'CoralCleanup'` (Windows) |
+| `NFS mount /mnt/baas-efs/jobs stale file handle` | Server-side handle expired, or qlist access missing | `sudo umount -f /mnt/baas-efs/jobs && sudo mount /mnt/baas-efs/jobs`; if that fails, check qlist (**escalate to filer team**, not BaaS) |
+| `unknown subcommand 'coral-compliant'` | Old CLI muscle memory — current CLI uses `get/register/update/apply` | Re-copy from filer; `./coral-resource --help` shows current subcommand set |
+| `curl: (60) SSL certificate problem: unable to get local issuer certificate` | Cert not deployed or corporate CA chain missing | Rotate the mTLS cert surgically with `./coral-resource doctor --include cert --environment <env>` (recommended); confirm `/etc/ssl/certs/ca-certificates.crt` has the corporate root |
+| Disk fills rapidly during workflow runs; writes landing on root filesystem | `/var/lib/docker` or `/var/lib/containerd` not symlinked to `/local/mnt/workspace/` | Stop Docker and containerd; create symlinks per Section 2.9; restart both services; verify with `readlink -f /var/lib/docker` and `docker info` |
+| `docker info` fails or Docker service will not start after symlink creation | Daemon started before symlinks were created, leaving stale lock files or partial state | Stop both services, confirm symlinks are correct with `readlink -f`, then `sudo systemctl start containerd docker`; if the issue persists, inspect `journalctl -u docker` for the specific error |
+
+### 6B. IT first, escalate to BaaS if host-side ruled out
+
+| Error Signature | Cause | Fix | When to escalate |
+|---|---|---|---|
+| `HTTP 401 Unauthorized on /api/resource/instance/...` | OAuth token expired or mTLS cert not recognized | Check `/etc/ssl/private/cert-qswat-bi-waas.pem` exists, owner is the service account, mode 0640, and not expired (`openssl x509 -noout -dates`); verify Apigee egress on 443 | **BaaS** if cert is valid and network is fine |
+| `HTTP 403 Forbidden on /api/resource/instance/...` | Host identity not authorized for this org | Confirm `--organization` matches the portal selection exactly (case-sensitive) | **BaaS** if org is correct |
+| `agent.jar download failed` | Controller unreachable, or cert chain issue on download endpoint | Test with `curl -v --cacert ... <url>` from the host | **BaaS** if network is fine |
+| `Jenkins secret fetch returned 404` | Controller not active, org mismatch, or wrong containment | Verify `--organization`; confirm controller is active in the portal | **BaaS** if arguments are correct |
+| `systemctl start <env>-<controller>-agent.service failed` | Java version, port conflict, or missing agent.jar | `systemctl status` + `journalctl`; check Java and agent.jar presence | **BaaS** if agent.jar is missing after fresh register |
+| Agent service is `Stopped`/failed and controller shows the node offline | Controller was unreachable long enough to exhaust the 5-attempt, 1-hour-apart retry cap (see Section 5.2) | Confirm that the controller is reachable now (`curl`/`Test-NetConnection` to the WebSocket endpoint or, for Qualnet JNLP hosts, the JNLP tunnel), then manually restart the service (`sudo systemctl start <service>` / `Start-Service <service>`), or re-run `doctor --include jenkins-hookup` | **BaaS** only if the controller itself is confirmed down or unreachable from the network side |
+
+### 6C. BaaS-only (control-plane issues)
+
+| Error Signature | Cause | What to do |
+|---|---|---|
+| `HTTP 500 Internal Server Error from BaaS API` | Control-plane outage | Do not retry aggressively. Check BaaS status, then **escalate P1** |
+| `HTTP 503 Service Unavailable from BaaS API` | Control-plane degraded, possibly rolling deploy | Wait 5 minutes, retry once. **Escalate P1** if it persists past 15 minutes |
+| CLI hangs at `waiting for agent to connect` > 3 minutes | Agent process up but controller rejecting it | Capture `journalctl -u <env>-<controller>-agent.service`, attach to ticket, **escalate BaaS** |
+| Register succeeds but host never appears in portal after 2 minutes | Portal cache or API replication lag | **Escalate BaaS** with hostname, org, and register timestamp |
+
+### 6D. CCE-specific issues
+
+| Error Signature | Cause | Fix / escalation |
+|---|---|---|
+| `mdb: command not found` or MDB metadata lookup cannot run | MDB is not installed, is not in `PATH`, or the host cannot reach the corporate network/VPN | Install or expose the approved MDB CLI, verify the corporate network/VPN path, then retry. Do not continue with CCE onboarding until MDB succeeds. |
+| Required MDB property missing: `site`, `site_local`, `os_system`, or `os_distribution` | The host record is incomplete or unavailable | Ask the MDB owner to correct the host record. Do not override containment manually; an incorrect `site_local` can provision the host as Qualnet. |
+| CCE host detected as Qualnet | `site_local` is missing, misspelled, or not one of `wolf`, `falcon`, `crane`, or `lion` | Correct the MDB record, then run `doctor --dry-run` to confirm the planned CCE behavior before changing the host. Escalate to BaaS if MDB is correct but classification is still wrong. |
+| CCE duty package unavailable | The CCE filer or network path is unavailable, or `coral.cce.op.server.setup` is not accessible | Verify filer access and run `./coral-resource doctor --include duty`. Escalate to the filer team for mount/access failures, or BaaS if the package and network are available but duty provisioning fails. |
+| Fluent Bit `.deb` package not found | The pre-staged package is not at the resolved filer location | Obtain the approved package from the filer and pass `--fluent-bit-deb-path <path>` to `register` or the Fluent Bit doctor repair. |
+| Windows CCE cannot find `curl.exe` or another required tool | The tool is not pre-staged on the filer; CCE does not download it from the Internet | Make the approved tool available from the filer, then rerun the affected setup or doctor stage. |
+| CCE register/doctor reports no assigned controllers | No Jenkins controllers are assigned to the host's registered instances | Registration and non-Jenkins repair stages may continue, but the host cannot execute jobs. Ask BaaS to assign the CCE controllers, then run `doctor --include register-jenkins,jenkins-hookup`. |
+| CCE Jenkins service is configured for JNLP | Stale service configuration or incorrect backend transport metadata | Confirm the CCE-scoped transport setting is `websocket`, remove the host from its pool, and run `doctor --include register-jenkins,jenkins-hookup`. |
+
+### 6.1 Reading the CLI Exit Code
+
+```bash
+echo $?
+```
+
+The `coral-resource` CLI uses only two exit codes:
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Command completed successfully |
+| `1` | Command failed — read the log above to determine cause, then consult the tables in Sections 6A–6D |
+
+(The Confluence CLI reference page mirrors this — see the **Exit Codes** section of the CLI Reference.)
+
+---
+
+## 7. How to Escalate to BaaS
+
+When the decision tables above point to BaaS, open a ticket with the following information. Missing information slows resolution — please include everything.
+
+### 7.1 Required Information in the Escalation
+
+- Hostname (`hostname -f`).
+- Organization (exact string passed to `--organization`).
+- Environment (`prd` or `stg`).
+- Timestamp (ISO 8601 with timezone) when the failure occurred.
+- The exact CLI command you ran, with secrets redacted.
+- Full CLI output (attach as a file, do not paste inline if > 200 lines).
+- The final healthcheck JSON, if produced.
+- The specific error signature from Section 6 that matched.
+- What you have already tried and ruled out.
+
+### 7.2 Channel
+
+Email `coralhelp@qti.qualcomm.com`. This creates a ticket with the Coral team, which routes to the BaaS team automatically. Use this single channel for all severities — the ticket's priority drives response time.
+
+### 7.3 What NOT to Escalate to BaaS
+
+The following are **not** BaaS concerns and will be bounced back:
+
+- Filer mount stale or NFS error → corporate filer team.
+- Qlist access missing → corporate access team.
+- Service account missing on host → corporate identity team.
+- Service on the host failing to start because of a host-side config → IT.
+- Java version issues → IT.
+
+### 7.4 Shared Responsibility: Workspace and Disk
+
+A few scenarios don't fit cleanly under "IT only" or "BaaS only" and need coordination between the two teams:
+
+- **Workspace cleanup / disk full.** The `coral-cleanup` daemon (Section 5.1) runs on the host and handles workspace deletion. BaaS owns the cleanup logic (fetched at runtime via the Config API) and the retention policy; IT owns the daemon's health on the host. If disk fills up, check whether the daemon is running (`sudo systemctl status coral-cleanup.timer` on Linux; `Get-ScheduledTaskInfo -TaskName 'CoralCleanup'` on Windows) and whether its last run succeeded. If the daemon is healthy but disk is still filling, escalate to BaaS — the cleanup policy or the workspace provisioning side may need adjustment. If the daemon itself is broken, run `./coral-resource doctor --include cleanup` to repair it.
+- **Workflow cannot write to workspace.** Same pattern — BaaS investigates first; if the root cause is host-side permission drift, IT fixes it.
+
+When in doubt, escalate to BaaS (7.2) and describe the symptom. The triage will route to whichever side owns the fix.
+
+---
+
+## 8. Decommissioning a Host
+
+When an app team no longer needs a host, decommission it properly so the control plane stops expecting it.
+
+### 8.1 Notify the App Team
+
+Confirm with the app owner (in writing) that the host is being decommissioned. Once done this is not easily reversible.
+
+### 8.2 Remove from Pool
+
+First, pull the host from any production pool (Section 4). Wait for running Coral workflows to drain.
+
+### 8.3 Deactivate the Host
+
+```bash
+./coral-resource update \
+  --is-active false \
+  --name <hostname> \
+  --comment "decommissioning"
+```
+
+This marks the host inactive in the control plane. The Jenkins agent will go offline.
+
+### 8.4 Delete the Host (if the CLI supports it in your environment)
+
+Some deployments expose a `delete-host` subcommand. Check with:
+
+```bash
+./coral-resource --help
+```
+
+If `delete-host` is listed, run:
+
+```bash
+./coral-resource delete-host --name <hostname> --organization <org> --comment "final decommission"
+```
+
+If it is not listed, the `--is-active false` step above is sufficient; BaaS will reap fully inactive hosts on their schedule.
+
+### 8.5 Clean Up the Host OS
+
+On the host itself:
+
+```bash
+sudo systemctl disable --now prd-<controller>-agent.service
+sudo systemctl disable --now streaming-fluent-bit.service
+sudo systemctl disable --now coral-cleanup.timer coral-cleanup.service
+sudo umount /mnt/baas-efs/jobs /mnt/baas-efs/logs /mnt/baas-efs/clis
+# Remove fstab entries the CLI added
+sudo sed -i.bak '/\/mnt\/baas-efs/d' /etc/fstab
+```
+
+Windows (elevated PowerShell):
+
+```powershell
+Unregister-ScheduledTask -TaskName 'CoralCleanup' -Confirm:$false
+Unregister-ScheduledTask -TaskName 'CoralCleanupLogRotation' -Confirm:$false
+```
+
+Leave the certificate file in place until you have confirmed no other tooling depends on it. Then:
+
+```bash
+sudo rm /etc/ssl/private/cert-qswat-bi-waas.pem
+```
+
+## 9. FAQs
+
+### How do I know which org a host belongs to?
+
+Run `./coral-resource get --name <hostname>`. The `get` verb discovers the organization that owns the resource, validates your access, and displays the resource details. It does not accept an `--organization` option.
+
+If you already know the organization and want to find resources by hostname or labels, use `search`:
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'hostName:Equals:HOSTNAME'
+```
+
+Replace `YOUR_ORG`, `YOUR_ENV`, and `HOSTNAME` with actual values. The portal also supports a host-name search across all organizations visible to you.
+
+### Can I onboard a host to multiple orgs?
+
+Yes — via multiple instances. Register one instance per organization on the same host, each with a distinct `--name` and the correct `--organization`. Host-level setup (cert, duty-installed packages, Jenkins agent services, Fluent Bit) is done once; each subsequent instance only adds a row in the Coral backend with its own labels and per-instance config. See Section 1.1 for the host/instance distinction.
+
+### What if the host is already onboarded in ElectricFlow?
+
+EC and Coral can coexist on the same host while a migration is in progress, but you must be careful:
+
+- Only one of the two should hold the "active" label / pool membership. Do not leave the host in both pools at the same time — you will get double-scheduled builds.
+- Shut down or park the EC agent before placing the Coral host in the pool.
+- Once Coral is stable, formally decommission the EC agent per the EC decommission procedure.
+
+### How often do certificates rotate?
+
+Current policy: 365 days validity. To rotate a host's mTLS client cert without touching anything else, run:
+
+```bash
+./coral-resource doctor --include cert --environment <env>
+```
+
+This fetches the current cert from the BaaS Configuration secrets API, installs it to `/etc/ssl/private/cert-qswat-bi-waas.pem` and `/local/mnt/workspace/coral/certificate/<env>/cert-qswat-bi-waas.pem`, and applies the environment- and containment-appropriate access group ownership. Jenkins, Fluent Bit, mounts, and registration are left alone. Ensure the appropriate Qualnet or CCE access group is provisioned in AD/LDAP on the host first — see [CLI reference — Cert Stage](./coral-resource-cli-reference#cert-stage).
+
+A broadcast cert-renewal process for the fleet is still being designed — the BaaS team will partner with IT on that rollout. Until then, if an individual host's cert is nearing expiry, coordinate with BaaS before taking manual action.
+
+### How does the CLI identify a CCE host?
+
+The CLI reads `site`, `site_local`, `os_system`, and `os_distribution` from MDB. A host is classified as CCE when `site_local` is `wolf`, `falcon`, `crane`, or `lion`, without regard to case. Do not force the classification with a CLI flag. If MDB metadata is missing or incorrect, stop and have the host record corrected before running `register` or `doctor`.
+
+### Why did registration continue without creating a Jenkins agent?
+
+CCE registration can complete when no Jenkins controllers are assigned. In that case, the CLI skips Jenkins hookup and continues the other provisioning and health stages, but the host cannot execute jobs. Ask BaaS to assign the CCE controllers, then run `./coral-resource doctor --include register-jenkins,jenkins-hookup` after removing the host from its production pool.
+
+### How do I know a host is healthy?
+
+The Coral Resources portal does **not** display per-host health today (the UI will surface this in a future release). Until then, verify health by running the Coral [**sanity workflow**](https://qswat.qualcomm.com/coral/workflows/coral-baas-host-onboarding-sanity-workflow) — a Jenkins workflow published by the BaaS team that internally runs every healthcheck (mTLS egress, Jenkins agent connectivity, Fluent Bit service, filer mounts, etc.) and fails if any single healthcheck fails.
+
+Run the [sanity workflow](https://qswat.qualcomm.com/coral/workflows/coral-baas-host-onboarding-sanity-workflow) whenever you want to confirm a host is healthy — after onboarding, after maintenance, or during triage. A passing run means the host is operational; a failing run names the specific healthcheck that tripped, which is your starting point for triage in Section 6.
+
+### Does a reboot break onboarding?
+
+No. Everything the CLI installs is designed to survive a reboot: systemd units are enabled, fstab entries are written, certs live in persistent storage. If a reboot breaks the host in a way a non-reboot maintenance action did not, something else is wrong — check NFS and network first.
+
+### What if I run register twice by accident?
+
+`register` is **not** idempotent. The second run fails if the host is already registered in the Coral backend — the API rejects the duplicate registration and the CLI exits with `1`.
+
+For repair / re-apply scenarios, use the `doctor` command instead:
+
+```bash
+./coral-resource doctor \
+  --environment <env>
+```
+
+`doctor` reads the registered hostname from the machine. `--environment` defaults to `prd`; pass it for a non-production environment.
+
+`doctor` is idempotent. It skips the backend-registration step and re-runs host-side setup across the following stages:
+
+| Stage | What it does |
+|---|---|
+| `setup` | Re-runs folder structure, permissions, and services setup. Does **not** touch the mTLS cert (see `cert`) |
+| `cert` | Fetches and installs the mTLS client certificate; applies environment- and containment-specific access group ownership. Leaves all other host state untouched |
+| `duty` | Force-refreshes the applicable Qualnet or CCE duty membership. Linux only. Auto-invoked as a preflight during `register` |
+| `register-jenkins` | Re-registers the host as a Jenkins node |
+| `jenkins-hookup` | Re-connects the host to its assigned Jenkins controllers; CCE uses WebSocket and reconstructs the roster from registered instances |
+| `fluent-bit` | Re-configures the Fluent Bit log collection agent |
+| `cleanup` | Installs or repairs the workspace cleanup daemon |
+| `health-check` | Runs health checks to verify host readiness |
+| `update-system-labels` | Bulk-updates system label fields (site, platform type, architecture, containment, operating system, application) for all instances on the host |
+
+By default all stages run. Use `--include` or `--exclude` (mutually exclusive) to target specific stages and reduce runtime:
+
+```bash
+# Run only a specific stage
+./coral-resource doctor --include cleanup
+
+# Rotate the mTLS cert only (surgical — leaves everything else untouched)
+./coral-resource doctor --include cert --environment prd
+
+# Refresh duty membership only (Linux)
+./coral-resource doctor --include duty --environment prd
+
+# Run multiple specific stages
+./coral-resource doctor --include register-jenkins,jenkins-hookup
+
+# Run everything except the health check
+./coral-resource doctor --exclude health-check
+
+# Update system labels only (correct stale metadata without a full repair pass)
+./coral-resource doctor --include update-system-labels
+
+# Skip system labels in a full doctor pass
+./coral-resource doctor --exclude update-system-labels
+
+# With non-default environment
+./coral-resource doctor --include fluent-bit --environment stg
+```
+
+Safe to run any number of times.
+
+**Preview first with `--dry-run` (recommended before a real repair).** Pass `--dry-run` to see the full plan without applying any changes. No mutating operations run — every command that would create, modify, or delete state is printed as `[DRY RUN] Would run: <cmd>`. Read-only checks (sudo verification, environment/config load, and the `health-check` stage) still execute so the report reflects real host state. Composable with `--include`, `--exclude`, `--environment`, and `--verbose`. Available on Linux and Windows. Each stage in the final report is annotated:
+
+- ○ **Dry-run (no mutations applied)** — stage was planned and previewed
+- ⊗ **Stage not in inclusion list** / **Stage in exclusion list** — stage skipped by filter
+- ✓ **Executed** — only for `health-check` (read-only)
+
+```bash
+# Preview the full repair plan
+./coral-resource doctor --dry-run
+
+# Preview a filtered plan
+./coral-resource doctor --dry-run --include setup,cert
+./coral-resource doctor --dry-run --exclude health-check
+
+# Preview with verbose output
+./coral-resource doctor --dry-run --verbose
+```
+
+> **Caution:** take the host out of production pools before running `doctor` (without `--dry-run`). The repair can bounce Fluent Bit, Jenkins agent, and cleanup services, which interrupts in-flight builds. Use Section 4 to remove labels first, run `doctor`, verify, then restore labels. `--dry-run` is safe to run against a host still in production because it applies no changes.
+
+### How do I change the service account on an already-onboarded host?
+
+You cannot change it in place. The Jenkins agent service file, cert ownership, and mount permissions all depend on the service account. Decommission the host (Section 8) and re-onboard it with the correct service account.
+
+---
+
+## 10. Quick Reference Card
+
+One-liners for the commands you run most often.
+
+### Linux
+
+```bash
+# Show CLI version and available subcommands
+./coral-resource --help
+
+# Inspect a host
+./coral-resource get --name <host>
+
+# Search resources in an organization
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'hostName:Equals:HOSTNAME'
+
+# Register a new host (no labels — validation mode; platform/arch auto-detected, --name defaults to FQDN, --environment defaults to prd)
+./coral-resource register --organization LINT --maximum-concurrent-jobs 5 --disk-size-in-gb 1500 --description "build host for LA.Vendor" --verbose
+
+# Register a new host with multi-org access enabled
+./coral-resource register --organization LINT --maximum-concurrent-jobs 5 --disk-size-in-gb 1500 --description "build host for LA.Vendor" --enable-multi-org-access --verbose
+
+# Register a CCE host when the Fluent Bit package must be supplied explicitly
+./coral-resource register --organization LINT --fluent-bit-deb-path /path/to/fluent-bit.deb --verbose
+
+# Repair / re-apply all host-side setup on an already-registered host (idempotent — remove from pool first)
+./coral-resource doctor
+
+# Repair only specific stages
+./coral-resource doctor --include cleanup
+./coral-resource doctor --include register-jenkins,jenkins-hookup
+./coral-resource doctor --exclude health-check
+
+# Repair CCE duty and Fluent Bit from a supplied package
+./coral-resource doctor --include duty,fluent-bit --fluent-bit-deb-path /path/to/fluent-bit.deb
+
+# Rotate mTLS cert only (surgical — leaves everything else untouched)
+./coral-resource doctor --include cert --environment prd
+
+# Refresh duty membership only (Linux)
+./coral-resource doctor --include duty --environment prd
+
+# Update system labels only (correct stale metadata post-registration)
+./coral-resource doctor --include update-system-labels
+./coral-resource doctor --include update-system-labels --dry-run
+
+# Skip system labels in a full doctor pass
+./coral-resource doctor --exclude update-system-labels
+
+# Preview the repair plan without applying changes (safe while in pool)
+./coral-resource doctor --dry-run
+./coral-resource doctor --dry-run --include setup,cert
+./coral-resource doctor --dry-run --exclude health-check
+
+# Add to pool (after validation)
+./coral-resource update --name <host> --labels '{"addLabels":[{"name":"purpose","values":["waas"]}]}' --comment "added to pool after validation"
+
+# Remove from pool (for maintenance)
+./coral-resource update --name <host> --labels '{"deleteLabels":[{"name":"purpose","values":["waas"]}]}' --comment "maintenance"
+
+# Restore to pool
+./coral-resource update --name <host> --labels '{"addLabels":[{"name":"purpose","values":["waas"]}]}' --comment "restored after maintenance"
+
+# Enable / disable multi-org access on an existing instance
+./coral-resource update --name <host> --enable-multi-org-access --comment "enabling multi-org access"
+./coral-resource update --name <host> --disable-multi-org-access --comment "disabling multi-org access"
+
+# Deactivate (decommission)
+./coral-resource update --is-active false --name <host> --comment "decommissioning"
+
+# Service status on the host
+systemctl status prd-<controller>-agent.service streaming-fluent-bit.service coral-cleanup.timer
+
+# Recent agent logs
+journalctl -u prd-<controller>-agent.service --since "15 min ago" --no-pager
+
+# Cleanup daemon status and logs
+sudo systemctl list-timers coral-cleanup*
+sudo journalctl -u coral-cleanup.service --since "1 hour ago" --no-pager
+
+# Trigger cleanup manually
+sudo systemctl start coral-cleanup.service
+
+# Cert expiry check
+openssl x509 -in /etc/ssl/private/cert-qswat-bi-waas.pem -noout -dates
+
+# BaaS mTLS reachability smoke test (uses the job API ping endpoint)
+curl -sSf --cert /etc/ssl/private/cert-qswat-bi-waas.pem --key /etc/ssl/private/cert-qswat-bi-waas.pem https://qswatstg-mtls.qualcomm.com/api/job/ping
+
+# Filer smoke test
+ls /prj/qct/baas/ /mnt/baas-efs/jobs /mnt/baas-efs/logs /mnt/baas-efs/clis
+
+# Docker/containerd symlink validation (Section 2.9)
+readlink -f /var/lib/containerd
+readlink -f /var/lib/docker
+sudo systemctl is-active docker containerd
+sudo docker info
+```
+
+### Windows (PowerShell, run as Administrator)
+
+```powershell
+# Show CLI version and available subcommands
+.\coral-resource.exe --help
+
+# Inspect a host
+.\coral-resource.exe get --name <host>
+
+# Register a new host
+.\coral-resource.exe register --organization LINT --maximum-concurrent-jobs 5 --disk-size-in-gb 1500 --description "build host for LA.Vendor" --verbose
+
+# Register a new host with multi-org access enabled
+.\coral-resource.exe register --organization LINT --maximum-concurrent-jobs 5 --disk-size-in-gb 1500 --description "build host for LA.Vendor" --enable-multi-org-access --verbose
+
+# Register a CCE host when the Fluent Bit package must be supplied explicitly
+.\coral-resource.exe register --organization LINT --fluent-bit-deb-path C:\\path\\to\\fluent-bit.deb --verbose
+
+# Repair / re-apply all host-side setup (idempotent — remove from pool first)
+.\coral-resource.exe doctor --environment <env>
+
+# Repair only specific stages
+.\coral-resource.exe doctor --include cleanup
+.\coral-resource.exe doctor --include register-jenkins,jenkins-hookup
+.\coral-resource.exe doctor --exclude health-check
+
+# Repair CCE duty and Fluent Bit from a supplied package
+.\coral-resource.exe doctor --include duty,fluent-bit --fluent-bit-deb-path C:\\path\\to\\fluent-bit.deb
+
+# Rotate mTLS cert only (surgical — leaves everything else untouched)
+.\coral-resource.exe doctor --include cert --environment prd
+
+# Update system labels only (correct stale metadata post-registration)
+.\coral-resource.exe doctor --include update-system-labels
+.\coral-resource.exe doctor --include update-system-labels --dry-run
+
+# Skip system labels in a full doctor pass
+.\coral-resource.exe doctor --exclude update-system-labels
+
+# Preview the repair plan without applying changes (safe while in pool)
+.\coral-resource.exe doctor --dry-run
+.\coral-resource.exe doctor --dry-run --include setup,cert
+.\coral-resource.exe doctor --dry-run --exclude health-check
+
+# Add to pool (after validation)
+.\coral-resource.exe update --name <host> --labels '{\"addLabels\":[{\"name\":\"purpose\",\"values\":[\"waas\"]}]}' --comment "added to pool after validation"
+
+# Remove from pool (for maintenance)
+.\coral-resource.exe update --name <host> --labels '{\"deleteLabels\":[{\"name\":\"purpose\",\"values\":[\"waas\"]}]}' --comment "maintenance"
+
+# Restore to pool
+.\coral-resource.exe update --name <host> --labels '{\"addLabels\":[{\"name\":\"purpose\",\"values\":[\"waas\"]}]}' --comment "restored after maintenance"
+
+# Enable / disable multi-org access on an existing instance
+.\coral-resource.exe update --name <host> --enable-multi-org-access --comment "enabling multi-org access"
+.\coral-resource.exe update --name <host> --disable-multi-org-access --comment "disabling multi-org access"
+
+# Deactivate (decommission)
+.\coral-resource.exe update --is-active false --name <host> --comment "decommissioning"
+
+# Cleanup daemon status and logs
+Get-ScheduledTaskInfo -TaskName 'CoralCleanup'
+Get-Content 'E:\coral\logs\services\CoralCleanup\cleanup.log' -Tail 50
+
+# Trigger cleanup manually
+Start-ScheduledTask -TaskName 'CoralCleanup'
+
+# Filer smoke test
+dir \\snowcone\baas\
+```

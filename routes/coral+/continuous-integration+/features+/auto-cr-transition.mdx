@@ -1,0 +1,54 @@
+---
+title: Auto CR Transition
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Coral workflows can automatically merge changes after successful validation when **Enable Merge** is enabled in the workflow template.
+
+![Enable Merge in the workflow template](../../images/auto-cr-transition/coral-enable-merge-toggle.png)
+
+When a Gerrit change or GitHub PR is merged, the associated Change Task can automatically transition to **Development Complete**. This reduces manual Change Task updates.
+
+## Prerequisites
+
+### Gerrit
+
+Configure the Gerrit webhook integration so Coral receives change merged events from Gerrit. See [Gerrit Webhook Configuration](/coral/continuous-integration/getting-started/gerrit-webhook-configuration).
+
+### GitHub
+
+Install and configure the Orbit GitHub App. See [Orbit GitHub App Installation](https://qualcomm-confluence.atlassian.net/wiki/spaces/QSWAT/pages/3404990713/Orbit+GitHub+App+Installation).
+
+## Component Configuration
+
+Automatic Change Task transition is controlled by the **Enable Auto CR Transition?** setting on the associated component in PCM/Polaris.
+
+This setting is enabled by default.
+
+| Setting | Behavior |
+| ------- | -------- |
+| Enabled | Associated Change Tasks automatically transition to **Development Complete** after the Gerrit or GitHub change is merged. |
+| Disabled | No automatic Change Task transition occurs after merge. |
+
+![Enable Auto CR Transition component setting](../../images/auto-cr-transition/polaris-enable-auto-cr-transition-flag.png)
+
+## Using Automatic Change Task Transition
+
+To use automatic Change Task transition:
+
+1. Add the required Component Change Task to a Change Request.
+2. Associate the Change Request with a Gerrit change or GitHub PR.
+3. Configure a Coral workflow with **Enable Merge** enabled.
+4. When the workflow completes successfully, the change is merged automatically.
+
+## Automatic Transition After Merge
+
+When a Gerrit or GitHub change is merged and automatic transition is enabled for the component:
+
+- The associated Change Task automatically transitions to **Development Complete**.
+- If multiple Change Requests are associated with the merged change, each associated Change Task is evaluated independently for transition.
+- No manual Change Task update is required.
+

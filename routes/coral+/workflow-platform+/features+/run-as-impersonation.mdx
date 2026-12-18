@@ -1,0 +1,300 @@
+---
+title: Run-As Impersonation
+---
+
+# {frontmatter.title}
+
+Use `coral.actions/run-as` to run your job commands as a different service account. This is helpful when your jobs need to access resources or perform actions that require specific account permissions — for example, running a build under a shared team service account instead of the default workflow account.
+
+## Supported Environments
+
+| Environment | Supported |
+|-------------|-----------|
+| Non-Container — Onprem Linux | ✓ |
+| Non-Container — Onprem Windows | ✓ |
+| Non-Container — Cloud Linux | ✓ |
+| Non-Container — Cloud Windows | Not yet supported |
+| Container — Onprem / Cloud | ✓ |
+
+---
+
+## Syntax
+
+`coral.actions/run-as` is a **job-level** property that accepts a service account username as a string value. It is available on standard jobs and reusable workflow jobs. Step-level `coral.actions/run-as` is not currently supported.
+
+> [!WARNING]
+> Setting `coral.actions/run-as` at the step level will throw a validation error. Step-level impersonation support is planned for a future release.
+
+| Attribute             | Value                                              |
+|-----------------------|----------------------------------------------------|
+| **Property**          | `coral.actions/run-as`                             |
+| **Type**              | String (expression-capable)                        |
+| **Level**             | Job (`job-factory`, `workflow-job`)                 |
+| **Value**             | Service account username (e.g., `waaswfqualtstsvc`) |
+| **Expression Contexts** | `inputs`, `vars`, `matrix`, `coral`              |
+
+```yaml
+jobs:
+  my-job:
+    runs-on: null
+    coral.actions/run-as: waaswfqualtstsvc
+    steps:
+      - run: echo "Running as impersonated user"
+```
+
+## Prerequisites
+
+### Non-Container (Onprem Linux)
+
+Before using `coral.actions/run-as` on onprem Linux non-container environments, make sure the following are set up:
+
+> [!WARNING]
+> All four items below must be configured before impersonation will work. Missing any one of them will cause the pipeline to fail.
+
+- **Machine login access**: The service account must have login access to the target machine. Without access to the machine, impersonation will always fail.
+- **Workspace jobs directory**: The `/local/mnt/workspace/jobs` directory (or your configured workspace jobs directory) must have **read/write** access for the impersonation service account.
+- **Workspace logs directory**: The `/local/mnt/workspace/logs` directory (or your configured workspace logs directory) must have **read/write** access for the impersonation service account.
+- **Vault secret store**: Your organization must have a vault secret store configured with the impersonation service account credentials. The credentials must follow this convention in your organization's KV engine:
+
+  The full Vault path for the credential is:
+
+  ```text
+  [organization-id]/serviceaccounts/[service-account-name]
+  ```
+
+  Which maps to the following structure in your organization's KV engine:
+
+  ```text
+  KV Engine (organization-id)
+  └── serviceaccounts
+      └── key: [service-account-name] = value: [service-account-password]
+  ```
+
+  | Segment | Description |
+  |---------|-------------|
+  | `[organization-id]` | Your organization's KV v2 engine UUID |
+  | `serviceaccounts` | Fixed secret name within the KV engine |
+  | `[service-account-name]` | The key — service account username (e.g., `waaswfqualtstsvc`) |
+  | `[service-account-password]` | The value — service account password |
+
+> [!WARNING]
+> If the service account credentials are not found at the `serviceaccounts` path in your organization's KV engine, the impersonation step will fail.
+
+> [!NOTE]
+> Arbitrary context access for retrieving credentials is planned for the future. The `serviceaccounts` convention described above is currently the only supported method. For more details on Vault KV engines and secret management, see the [Secrets](/coral/workflow-platform/features/secrets) documentation.
+
+### Non-Container (Onprem Windows)
+
+Before using `coral.actions/run-as` on onprem Windows non-container environments, make sure the following are set up:
+
+> [!WARNING]
+> All three items below must be configured before impersonation will work. Missing any one of them will cause the pipeline to fail.
+
+- **Host onboarding**: The Windows host must be onboarded with `SeAssignPrimaryTokenPrivilege` ("Replace a process-level token"). This privilege is required by the Windows API Coral uses to launch processes under a different identity. Contact your machine administrator to onboard the host — see [Windows Impersonation Onboarding](./windows-impersonation-onboarding) for the full procedure.
+- **Workspace directory access**: The service account must have **read/write** access to your configured workspace jobs directory and your configured workspace logs directory on the Windows host.
+- **Vault secret store**: Your organization must have a vault secret store configured with the impersonation service account credentials, using the same `[organization-id]/serviceaccounts/[service-account-name]` convention as Linux (with `user` and `pass` fields in the KV entry).
+
+> [!NOTE]
+> The Windows domain prefix for the impersonated account is always `NA` and is set automatically by the Coral agent — you do not need to configure it in Vault or in your workflow YAML. The credential entry in Vault uses the same flat `user` and `pass` schema as Linux.
+
+> [!WARNING]
+> If the service account credentials are not found at the `serviceaccounts` path in your organization's KV engine, or if the Windows host has not been onboarded with `SeAssignPrimaryTokenPrivilege`, the impersonation step will fail.
+
+### Container (Onprem / Cloud)
+
+Before using `coral.actions/run-as` on containerized jobs (onprem or cloud), make sure your container images are compatible:
+
+> [!NOTE]
+> Container jobs do not require the impersonated account's password in Vault. Coral uses its own service account to access the docker daemon. Impersonation is applied inside the container via the user's uid:gid only.
+
+- **Entrypoint compatibility**: Some containers rely on customized entrypoint scripts that may fail when the container is entered with a custom user. Test your container's compatibility before enabling impersonation by identifying the service account's uid and gid:
+
+  ```bash
+  # Find the service account's uid and gid
+  id -u [service-account-name]
+  id -g [service-account-name]
+
+  # Test container compatibility
+  docker run -u [uid]:[gid] your-image:tag your-command
+  ```
+
+  If the command fails, you will need to update your container's entrypoint to handle custom users.
+
+- **Passwd file entry**: If the impersonated user's uid and gid are missing from the container's `/etc/passwd` file, commands will generally still run. However, commands that rely on user identity information (such as `whoami`) will fail, and logs will not display the service account name.
+
+> [!TIP]
+> To properly support impersonation in your container, add the user entry to your Dockerfile:
+> ```dockerfile
+> RUN echo "waaswfqualtstsvc:x:[uid]:[gid]::/home/waaswfqualtstsvc:/bin/bash" >> /etc/passwd
+> ```
+
+## How It Works
+
+The impersonation mechanism differs depending on your execution environment. Linux and Windows use different OS primitives, and container jobs work differently from non-container jobs. For the technical details, see the platform-specific pages:
+
+- [Linux Implementation](./run-as-impersonation/linux-implementation) — onprem non-container (Vault + `su`) and cloud non-container (`/etc/passwd` uid/gid) flows.
+- [Windows Implementation](./run-as-impersonation/windows-implementation) — onprem non-container flow using standard Win32 impersonation APIs, with a comparison to CloudBees CD / ElectricCommander for teams migrating from EC.
+
+### Containers (Onprem / Cloud)
+
+1. The task workspace is set up as usual.
+2. Coral uses its own service account to communicate with the docker daemon — the impersonated account's credentials are not needed.
+3. In the docker compose configuration, `user: [impersonated-user-uid]:[impersonated-user-gid]` is passed into the container options.
+4. The container starts with the specified uid:gid, and all commands execute under that identity.
+
+If you want the impersonated account to appear correctly from within the container (e.g., for `whoami` or log attribution), add the uid and gid entry to the container's `/etc/passwd` file when building the Docker image. See the [Container prerequisites](#container-onprem--cloud) section for details.
+
+## Examples
+
+### Basic Run-As (Non-Container)
+
+The following example runs a job as the `waaswfqualtstsvc` service account without a container. The YAML syntax is identical for both onprem and cloud non-container environments — only the `runs-on` resource configuration differs.
+
+```yaml
+jobs:
+  build:
+    runs-on: null
+    coral.actions/run-as: waaswfqualtstsvc
+    steps:
+      - name: Verify identity
+        run: whoami
+      - name: Run build
+        run: make build
+```
+
+### Containerized Job with Run-As
+
+The following example runs a containerized job as an impersonated service account:
+
+```yaml
+jobs:
+  containerized-build:
+    runs-on: null
+    coral.actions/run-as: waaswfqualtstsvc
+    container:
+      coral.actions/container:
+        images:
+          - image: "docker-registry.qualcomm.com/my-team/build-image:latest"
+            name: build-container
+            primary: true
+    steps:
+      - name: Verify identity
+        run: whoami
+      - name: Run containerized build
+        run: make build
+```
+
+### Expression-Based Run-As
+
+You can use expressions to dynamically set the service account. The following example accepts the service account as a workflow input:
+
+```yaml
+on:
+  workflow_call:
+    inputs:
+      service-account:
+        type: string
+        required: true
+
+jobs:
+  build:
+    runs-on: null
+    coral.actions/run-as: ${{ inputs.service-account }}
+    steps:
+      - name: Run build as provided account
+        run: make build
+```
+
+You can also use a strategy matrix to run the same job as multiple service accounts:
+
+```yaml
+jobs:
+  multi-account-build:
+    runs-on: null
+    strategy:
+      matrix:
+        service-account: [waaswfqualtstsvc, waaswfqualprd01]
+    coral.actions/run-as: ${{ matrix.service-account }}
+    steps:
+      - name: Run build
+        run: make build
+```
+
+## Known Limitations
+
+- **Job-level only**: Applies to the entire job. Setting `coral.actions/run-as` at the step level will throw a validation error. Step-level support is planned for a future release.
+- **Container identity**: Without the impersonated user in the container's `/etc/passwd` file, identity-dependent commands like `whoami` will fail. See the [Container prerequisites](#container-onprem--cloud) section for the fix.
+
+## Troubleshooting
+
+### Workflow submission fails with invalid service account
+
+The service account is validated via **ODS** when the workflow is submitted. If the account is invalid or does not exist, the submission will fail. It is critical that the service account you are targeting is a real user in Qualcomm.
+
+**Solution**: Verify that the service account name is correct and exists as a valid entry in ODS.
+
+> [!WARNING]
+> If an invalid or unknown service account is passed through a reusable workflow, the workflow may hang during submission and need to be aborted. This is a known issue with a planned patch. To avoid this, always ensure a valid service account is provided before submission.
+
+### Pipeline fails with infrastructure error
+
+The impersonation attempt failed. For non-container on-prem jobs, this can occur when:
+- The service account lacks login access to the target machine
+- The service account password in Vault is incorrect
+- The service account lacks read/write access to the workspace directories
+
+> [!NOTE]
+> Currently, no logs are available for failed impersonation attempts. Infrastructure logs from pre-command and post-command execution are not yet exposed to users through the Coral UI. This is being actively worked on.
+
+**Solution**:
+1. Verify the service account has login access to the target machine.
+2. Confirm the password stored in Vault is correct and up to date.
+3. Ensure the service account has rw permissions on:
+   - `/local/mnt/workspace/jobs` (or your configured workspace jobs directory)
+   - `/local/mnt/workspace/logs` (or your configured workspace logs directory)
+
+### Vault secret not found (non-container only)
+
+The organization's KV engine does not contain credentials for the specified service account. This applies to non-container on-prem jobs only — container jobs do not use Vault credentials for impersonation.
+
+**Solution**: Verify the secret is configured at the correct Vault path:
+```text
+[organization-id]/serviceaccounts/[service-account-name]
+```
+
+Ensure the key matches the exact service account name used in `coral.actions/run-as`. See the [Secrets](/coral/workflow-platform/features/secrets) documentation for details on KV engine setup.
+
+### `whoami` returns "I have no name!" in container
+
+The impersonated user's uid and gid are not present in the container's `/etc/passwd` file.
+
+**Solution**: Add the user entry to your Dockerfile:
+```dockerfile
+RUN echo "waaswfqualtstsvc:x:[uid]:[gid]::/home/waaswfqualtstsvc:/bin/bash" >> /etc/passwd
+```
+
+### Container entrypoint fails with custom user
+
+The container's entrypoint script is not compatible with running as a non-default user.
+
+**Solution**: Test your container's compatibility before enabling impersonation:
+```bash
+docker run -u [uid]:[gid] your-image:tag your-command
+```
+If the command fails, update your container's entrypoint to handle custom users.
+
+### "A required privilege is not held by the client" (Windows)
+
+The Windows job failed with the error message `A required privilege is not held by the client` in the task logs. This is thrown by the Win32 `CreateProcessAsUserW` API when the calling process does not hold `SeAssignPrimaryTokenPrivilege`.
+
+**Cause**: The Coral agent's service account on the Windows host does not have `SeAssignPrimaryTokenPrivilege` enabled at runtime.
+
+**Solution**: Contact your machine administrator to onboard the host. See [Windows Impersonation Onboarding](./windows-impersonation-onboarding) for the full procedure.
+
+### Privilege shows "Disabled" in agent session (Windows)
+
+`whoami /priv` shows `SeAssignPrimaryTokenPrivilege` in the Coral agent's session, but its state is `Disabled` instead of `Enabled`. Impersonation still fails.
+
+**Cause**: The privilege has been granted to the service account via Local Security Policy, but the agent is running in a session that uses a UAC-filtered token (typically RDP or interactive `cmd`). The privilege is assigned to the account but not pre-activated in this session type.
+
+**Solution**: Run the Coral agent as a Windows service or as a scheduled task with "Run with highest privileges" — these start with an unfiltered token. Alternatively, use the `start-coral-agent.ps1` startup script which enables the privilege explicitly via `AdjustTokenPrivileges` before launching the agent. See [Windows Impersonation Onboarding](./windows-impersonation-onboarding) for details.

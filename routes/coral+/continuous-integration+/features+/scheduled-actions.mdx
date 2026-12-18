@@ -1,0 +1,34 @@
+---
+title: Scheduled Actions
+---
+
+# {frontmatter.title}
+
+## Overview
+
+The **Scheduled Actions** feature allows evaluation requests to be automatically queued at defined time intervals, either on the current workflow or on a different workflow.
+
+Coral supports two types of Scheduled Actions:
+
+- Queue request on the current workflow
+- Queue request on another workflow
+
+These options are available in the configuration pane under the **Schedule** section within **Triggers**
+
+## Queue Request on Current Workflow
+
+When this option is selected, evaluation requests are automatically queued in the current workflow at the configured time interval.
+
+![queue-request-on-current-workflow](../../images/schedule_actions.png)
+
+## Queue Request on Another Workflow
+
+When this option is selected, evaluation requests are automatically queued in the selected workflow at the configured time interval.
+
+A dropdown is provided to select the workflow where the request should be queued. The dropdown lists all workflows configured in the System organization, as well as workflows created by the current user.
+
+Once a workflow is selected, the input fields defined in that workflow's template are displayed. Users can specify the input values with which the scheduled request will be queued as shown below.
+
+An important use case for this feature is [Auto Reference Upgrade With Meta Upgrade](../features+/standard-workflows+/general-build+/auto-reference-update-with-meta-update).
+
+![queue-request-on-another-workflow](../../images/auto_ref_upgrade/auto_ref_upgrade_trigger.gif)

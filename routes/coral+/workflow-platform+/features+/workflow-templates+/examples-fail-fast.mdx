@@ -1,0 +1,271 @@
+---
+title: Fail Fast and Continue On Error
+---
+
+## Overview
+
+The **Fail Fast** and **Continue On Error** features provide control over how workflows handle job failures in matrix strategies. These features allow you to define whether a workflow should stop immediately when a job fails or continue executing remaining jobs.
+
+## Key Concepts
+
+### Fail Fast
+
+**Fail Fast** is a strategy-level setting that controls whether the workflow should immediately cancel all running and pending jobs when any job in a matrix fails.
+
+- **`fail-fast: true`**: When any job in the matrix fails, all other running jobs are cancelled and no new jobs are started
+- **`fail-fast: false`** (default): Jobs continue to run independently, even if other jobs in the matrix fail
+
+### Continue On Error
+
+**Continue On Error** is a job-level setting that determines whether a job's failure should be treated as non-blocking, allowing the workflow to continue.
+
+- **`continue-on-error: true`**: The job's failure is recorded but doesn't prevent other jobs or dependent jobs from running
+- **`continue-on-error: false`** (default): The job's failure is treated as a blocking error
+
+**Supported Job Types:**
+- **Regular jobs** (jobs with steps)
+- **Reusable workflow jobs** (jobs using `uses:`)
+- **Dynamic workflow jobs** (jobs using `coral.actions/dynamic-workflow`)
+
+## How They Work Together
+
+| Fail Fast | Continue On Error | Behavior |
+|-----------|-------------------|----------|
+| `false` | `false` | Jobs run independently; each failure is recorded but doesn't affect other jobs |
+| `false` | `true` | Jobs run independently; failures are recorded as non-blocking |
+| `true` | `false` | First failure immediately cancels all other running and pending jobs |
+| `true` | `true` | Job failure is recorded as non-blocking and doesn't trigger fail-fast cancellation |
+
+**Important:** `continue-on-error: true` on a job overrides the `fail-fast: true` strategy for that specific job.
+
+## Regular Job Example
+
+This example shows `continue-on-error` used directly on regular jobs (jobs with steps):
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      failFast:
+        default: true
+        type: boolean
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: 5
+        provider: AWS
+      workspace:
+        size-gb: 10
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  job1:
+    strategy:
+      fail-fast: ${{ inputs.failFast }}
+    continue-on-error: false
+    steps:
+      - run: exit 0
+        coral.actions/expected-exit-codes: [0]
+
+  job2:
+    strategy:
+      fail-fast: ${{ inputs.failFast }}
+    continue-on-error: false
+    steps:
+      - run: sleep 5m && exit 1
+        coral.actions/expected-exit-codes: [0]
+
+  job3:
+    strategy:
+      fail-fast: ${{ inputs.failFast }}
+    continue-on-error: true  # This job's failure won't trigger fail-fast
+    steps:
+      - run: exit 1
+        coral.actions/expected-exit-codes: [0]
+```
+
+In this example:
+- `job1` and `job2` have `continue-on-error: false`, so their failures will trigger fail-fast behavior
+- `job3` has `continue-on-error: true`, so even though it fails, it won't trigger fail-fast cancellation of other jobs
+
+## Complete Example with Reusable and Dynamic Workflows
+
+This example demonstrates a workflow with three jobs in a matrix, showing how fail-fast and continue-on-error interact.
+
+### Parent Template
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 10
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-asevana
+        required: false
+        type: string
+      failFast:
+        default: true
+        required: false
+        type: boolean
+        
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-dynamic-job:
+    coral.actions/dynamic-workflow:
+      strategy:
+        fail-fast: ${{ inputs.failFast }}
+        matrix:
+          builds: ${{ inputs.builds }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.builds.name }}
+      continue-on-error: ${{ matrix.builds.continueOnError }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      
+  test-reusable-job:
+    needs: test-dynamic-job
+    coral.actions/run-conditions:
+      - name: test-dynamic-job
+        outcomes: ['*']
+    strategy:
+        fail-fast: ${{ inputs.failFast }}
+        matrix:
+            builds: ${{ inputs.builds }}
+    uses: qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/fail-fast/single-job-fail.yml@fail-fast
+    with:
+        workspaceSizeInGB: ${{ inputs.workspaceSizeInGB }}
+        minimumMemory: ${{ inputs.minimumMemory }}
+        command: ${{ matrix.builds.with.command }}
+    name: Reusable_${{matrix.builds.name}}
+    continue-on-error: ${{ matrix.builds.continueOnError }}
+```
+
+### Reusable Template (single-job.yml)
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-external-id
+        required: false
+        type: string
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-job:
+    runs-on: null
+    steps:
+      - run: ${{ inputs.command }}
+        coral.actions/expected-exit-codes: [0]
+```
+
+### Input with Fail Fast Enabled
+
+```json
+{
+  "source": "qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/fail-fast/execution.yml@fail-fast",
+  "values": {
+    "minimumMemory": 5,
+    "workspaceSizeInGB": 10,
+    "builds": [
+      {
+        "name": "FAIL-FAST-CONTINUE-ON-ERROR",
+        "with": {
+          "minimumMemory": 1,
+          "workspaceSizeInGB": 10,
+          "command": "sleep 1m && exit 1"
+        },
+        "continueOnError": true,
+        "uses": "qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/fail-fast/single-job.yml@fail-fast",
+        "async": false
+      },
+      {
+        "name": "FAIL-FAST",
+        "with": {
+          "minimumMemory": 1,
+          "workspaceSizeInGB": 10,
+          "command": "sleep 5m && exit 1"
+        },
+        "continueOnError": false,
+        "uses": "qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/fail-fast/single-job.yml@fail-fast",
+        "async": false
+      },
+      {
+        "name": "SUCCESS-JOB",
+        "with": {
+          "minimumMemory": 1,
+          "workspaceSizeInGB": 10,
+          "command": "sleep 10m"
+        },
+        "continueOnError": false,
+        "uses": "qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/fail-fast/single-job.yml@fail-fast",
+        "async": false
+      }
+    ]
+  }
+}
+```
+
+### Expected Behavior with `failFast: true`
+
+When this workflow runs with `failFast: true`:
+
+1. **FAIL-FAST-CONTINUE-ON-ERROR** job:
+   - Starts executing
+   - Runs for 1 minutes then fails
+   - Because `continueOnError: true`, this failure does NOT trigger fail-fast
+   - Failure is recorded but workflow continues
+
+2. **FAIL-FAST** job:
+   - Starts executing
+   - Runs for 5 minutes and fails with `exit 1`
+   - Because `continueOnError: false` and `fail-fast: true`, this triggers fail-fast behavior
+   - All other running jobs are cancelled
+
+3. **SUCCESS-JOB**:
+   - If already running when FAIL-FAST job fails, it gets cancelled
+   - If not yet started, it never starts
+   - Marked as cancelled due to fail-fast
+
+4. **test-reusable-job**:
+   - Has `coral.actions/run-conditions` with `outcomes: ['*']`, so it attempts to run regardless of previous job outcomes
+   - However, due to fail-fast being triggered, these jobs are also cancelled
+
+**Result:** The workflow fails fast after the FAIL-FAST job fails, cancelling all other jobs except those with `continue-on-error: true`.

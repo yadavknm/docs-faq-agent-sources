@@ -1,0 +1,40 @@
+---
+title: Source-Level Pausing
+---
+
+# {frontmatter.title}
+
+Source-level pausing allows you to pause request processing at the source level within a workflow. When a source is paused, queued requests from that source will be paused.
+
+## Overview
+
+This feature provides granular control over which sources actively process requests. In addition to pausing the entire workflow queue and [pausing individual requests](/coral/workflow-platform/features/request-management/request-locking), you can pause individual sources to temporarily halt processing of requests from those sources while continuing to evaluate requests from other sources.
+
+> **Note**: Source pausing only applies to **changes** and does not affect push commits.
+
+## How It Works
+- **Existing Queued Requests**: Requests already in the queue from paused sources would be paused
+- **New Requests**: New requests from paused sources are created in a paused state
+![Source pausing demonstration](../../images/source-level-pausing/source-pausing.gif)
+
+- **Queue Pause and Resume**: When the workflow queue is paused and then resumed, requests from paused sources remain paused. Only resuming the source itself allows those requests to proceed
+- **Push Commits**: Source pausing does not affect push commits—only changes are impacted
+
+
+## How to Pause Sources
+
+1. Navigate to your workflow page
+2. Click **Sources** to open the sources panel
+
+![Click on Sources in the workflow landing page](../../images/view-sources.png)
+
+3. Select the sources you want to pause
+4. Click **Pause** and **Save**
+
+![Select sources, click Pause and Save](../../images/pause-sources.png)
+
+Once paused, a warning indicator appears on the workflow with a tooltip indicating that sources are paused. Open the **Sources** section to view which specific sources are paused.
+
+![Warning sign with tooltip showing sources are paused](../../images/sources-paused-warning.png)
+
+To resume paused sources, follow the same steps and click **Unpause** instead.

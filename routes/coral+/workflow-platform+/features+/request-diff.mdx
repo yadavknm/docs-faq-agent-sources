@@ -1,0 +1,81 @@
+---
+title: Request Diff
+---
+
+# {frontmatter.title}
+
+Request Diff provides visibility into configuration changes associated with requests. This feature enables users to compare request settings against the base workflow definition before and during execution.
+
+## Overview
+
+The Request Diff feature displays:
+- Configuration modifications in advanced requests
+- Request settings and execution parameters
+- Dependencies and change associations
+- Differences between request and base workflow configurations
+
+Access to diff information is available from both the **Queued Requests** view and the **Workflow Runs** page.
+
+## Viewing Request Information
+
+### From Queued Requests
+
+Requests display an information icon (ℹ️) in the **Queued Requests** section. Click the icon to open an information panel containing request details.
+
+![Request info panel button](../../images/evaluation_request_advanced_general_panel.png)
+
+![Request info panel opened](../../images/evaluation_request_info_panel.png)
+
+### Information Panel Tabs
+
+The information panel contains four tabs:
+
+| Tab | Description |
+|-----|-------------|
+| **General** | Configuration update behavior, build mode (full/incremental), batch exclusion status |
+| **Changes** | Assets and changes associated with the request |
+| **Dependencies** | Request dependencies and relationships |
+| **Diff** | Configuration changes compared to base workflow definition |
+
+## Advanced Request Indicators
+
+Advanced requests display an additional diff icon (±) alongside the information icon. Click the diff icon to directly access the **Diff** tab.
+
+![Request diff icon](../../images/evaluation_request_advanced_general_panel.png)
+
+**Note:** Standard requests display only the information icon (ℹ️) without the diff icon (±), as they do not modify the base workflow configuration.
+
+![Normal request](../../images/evaluation_request_non_advanced.png)
+
+## Viewing Workflow Run Diffs
+
+After request processing, the corresponding workflow run displays the same icons in the request tile on the workflow run page.
+
+![Workflow run request icons](../../images/workflow_run_info_icons.png)
+
+The information panel on the workflow run page provides identical tabs (**General**, **Changes**, **Dependencies**, **Diff**), allowing configuration review during and after execution.
+
+![Workflow run diff](../../images/workflow_run_diff.png)
+
+## Use Cases
+
+### Pre-Execution Validation
+
+Review configuration changes in queued requests before execution to verify intended modifications.
+
+### Execution Tracking
+
+Monitor active workflow runs to understand which configuration changes are being applied.
+
+### Post-Execution Analysis
+
+Examine completed workflow runs to correlate results with configuration changes for debugging or optimization.
+
+## Diff Interpretation
+
+The **Diff** tab highlights:
+- **Added configurations** - New settings introduced by the request
+- **Modified values** - Changed parameters from base workflow
+- **Removed settings** - Configurations excluded in the request
+
+Configuration changes are displayed in a structured format for easy comparison with the base workflow definition.

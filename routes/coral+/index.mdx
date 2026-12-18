@@ -1,0 +1,28 @@
+---
+title: Coral
+---
+
+# {frontmatter.title}
+
+Coral is an Integrated CI/Workflow system developed by QSWAT to provide a unified solution for diverse CI and workflow orchestration needs. Coral leverages the QSWAT Cloud Platform, ensuring reliable and scalable workflows.
+
+Built on a modern technology stack and fully cloud-native, Coral aims to replace legacy CI systems like PW/ARIS/LINT/Tiberium and Workflow execution platforms like Electric Commander offering a seamless and consistent user experience across all integration stages and version control systems.
+
+## Objective
+
+To design and implement a unified, scalable Continuous Integration (CI) / Workflow system that streamlines Qualcomm's development workflows by consolidating redundant tools, modernizing outdated applications, and providing abstraction layers over diverse version control systems and workflow orchestration platforms.
+
+## Design Principles
+
+- Support Flexible Integration Hierarchies
+- Provide Workflow Orchestration Platform Abstraction
+- Support different SCM systems used by Qualcomm
+- Build Generic platform with seamless integration of Qualcomm-specific Workflows
+- Full support for Containerized Build Environments
+
+## Value Adds
+
+Coral is built on open-source software stack, utilizing Jenkins as the Workflow Engine and GitHub Actions for workflow templates. Users can create custom workflow templates in GitHub Actions YAML format and define CI/Workflow definitions using these templates. Coral supports workflow execution in the cloud and on-prem environments.
+
+Coral integrates with multiple Git systems, including Gerrit (review-android.quicinc.com), GitHub (github.com GHEC, github.com GHEC-EMU, and GHES github.qualcomm.com). Future updates will include support for Perforce. While Coral is flexible and does not depend on a fixed hierarchy (such as Product - Image - Component), it can optionally work with configurations defined in PCM.
+![alt text](images/coral-value-adds.png)

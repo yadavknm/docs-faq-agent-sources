@@ -1,0 +1,140 @@
+---
+title: Create Advanced Request
+---
+
+# {frontmatter.title}
+
+Advanced Requests enable temporary workflow configuration modifications for evaluation in preflight mode without affecting the base workflow definition. Configuration changes can optionally be applied to the base workflow upon successful execution.
+
+## Overview
+
+Advanced Requests provide flexibility to:
+- Validate configuration changes before committing them
+- Test workflow variations and experiments
+- Handle special cases without duplicating workflows
+- Evaluate source upgrades and template changes
+
+Modifiable workflow aspects include:
+1. **Workflow Inputs** - Parameters and variables
+2. **Workflow Configuration** - Template settings and child workflow selection
+3. **Source Specifications** - Sources, revisions, and patches
+
+## Creating an Advanced Request
+
+Access Advanced Request creation from the workflow page via **Create Request** → **Create Advanced Request**.
+
+![create_advanced_request](../../images/create_advanced_request.png)
+
+### Configuration Options
+
+Advanced Requests support modifications across five key areas:
+
+#### 1. Changes
+
+Specify change validation requirements:
+- **PR/Change URL** - Link to changes for validation in the workflow run
+- **Force Full Build** - Perform fresh sync and build from scratch
+
+![CAR_changes_screen](../../images/CAR_changes_screen.png)
+
+#### 2. Sources
+
+Define source specifications:
+- **GitHub Projects** - Public repository sources
+- **Gerrit Projects** - Internal code review sources
+- **Software Images** - Pre-built image sources
+- **Manifests** - Multi-repository manifest sources
+
+![CAR_sources_screen](../../images/CAR_sources_screen.png)
+
+#### 3. Template
+
+Configure workflow template and execution parameters:
+- Template selection and version
+- Workflow configuration inputs (build commands, timeouts)
+- Source details (revisions, workspace paths)
+- Child workflow configurations
+
+![CAR_template_screen](../../images/CAR_template_screen.png)
+
+#### 4. Select Workflows
+
+Control child workflow execution:
+- Select specific child workflows to execute
+- Unselected workflows are excluded from the run
+
+![CAR_active_workflows_screen](../../images/CAR_active_workflows_screen.png)
+
+#### 5. Review
+
+Review and finalize configuration changes:
+- **Summary** - Overview of all modifications
+- **Workflow Diff** - Detailed comparison highlighting changes
+- **Show Diff Only** - Toggle to display only modifications
+- **Apply on Success** - Automatically update base workflow upon successful completion
+
+When **Apply configuration changes on successful workflow completion** is enabled, the base workflow definition is updated only if the workflow run succeeds. Otherwise, the base definition remains unchanged.
+
+![CAR_review_screen_with_diff](../../images/CAR_review_screen_with_diff.png)
+
+Click **Create** to queue the advanced request for execution.
+
+## Use Cases
+
+### Configuration Testing
+
+Test new container images or build commands before committing changes to the base workflow.
+
+![example_use_case_1](../../images/example_use_case_1.png)
+
+### Reference Upgrade Validation
+
+Validate component compatibility with new reference source versions before updating the base workflow definition.
+
+![example_use_case_2](../../images/example_use_case_2.png)
+
+### Template Upgrades
+
+Evaluate newer template versions by selecting them in the advanced request.
+
+## Viewing Queued Advanced Requests
+
+Advanced requests appear in the **Queued Requests** section after creation. Configuration differences can be viewed using two methods:
+
+### Method 1: Info Icon
+
+1. Locate the request in **Queued Requests**
+2. Click the info icon (ℹ️) next to the request
+3. Navigate to the **Diff** tab in the opened panel
+
+![Queued_Requests](../../images/Queued_Requests.png)
+
+### Method 2: View Advanced Request Icon
+
+Click the **View Advanced Request** icon next to the queued request for direct diff access.
+
+![View_Queued_Advanced_Request](../../images/View_Queued_Advanced_Request.png)
+
+### Diff View
+
+The diff view displays exact configuration changes including:
+- Modified workflow inputs
+- Changed source specifications
+- Updated template configurations
+- Altered child workflow selections
+
+## Request Execution Behavior
+
+Advanced requests apply configuration changes with specific precedence rules:
+
+### Diff Application
+
+Requests contain only modified values (diff), not the complete workflow definition. The diff is applied to the base workflow definition at launch time.
+
+### Non-Conflicting Changes
+
+Base workflow changes made after request creation are preserved during execution if they do not conflict with request values.
+
+### Conflict Resolution
+
+When conflicts occur between request values and base workflow values, **the advanced request value takes precedence**, ensuring intended modifications are applied as specified.

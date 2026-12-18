@@ -1,0 +1,581 @@
+---
+title: Package Warehouse to Coral - Integrators Guide
+---
+
+# {frontmatter.title}
+
+This guide provides a comprehensive feature-by-feature comparison between Package Warehouse and Coral Component Integration. Each section maps a specific PW feature to its Coral equivalent, highlighting key differences and linking to detailed documentation.
+
+## How to Use This Guide
+
+Each feature section includes:
+
+- **Package Warehouse** - How the feature works in PW
+- **Coral** - How the feature works in Coral (often with screenshots or GIFs)
+- **Key Changes** - Important differences and improvements
+- **Documentation** - Links to detailed Coral documentation for implementation
+
+
+## 1. Create Workflows
+
+### Package Warehouse
+
+Warehouse creation is requested via [pwhelp](mailto:pwhelp@qualcomm.com) ticket.
+
+### Coral
+
+Component CI Workflow creation can be requested via [coralhelp](mailto:coralhelp@qualcomm.com) ticket similar to PW. Please include the name of your Coral Organization if you have one, or request one to be created. 
+
+### Key Changes
+
+- Unlike Package Warehouses, Coral Workflows support [organizations](/coral/workflow-platform/features/organizations) for better access control
+- Coral uses dedicated Gerrit task schedules per workflow instead of a single global task schedule, enabling faster change detection and queueing
+
+### Documentation
+
+- [Workflow Creation](/coral/continuous-integration/getting-started/workflow-creation) (via Tickets for ComponentCI bringups)
+- [Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration)
+
+---
+
+## 2. Add Build Configurations
+
+### Package Warehouse
+
+Add new build configurations using the "Add Variants using Reference" button on the warehouse manage page.
+
+### Coral
+
+Navigate to Workflow Settings, select the Template section, and add new build configurations (sub-workflows) using the "Add" button. 
+
+![add-build-config](../../../images/pw-migration/add-variants.gif)
+
+### Key Changes
+
+- No changes, very similar to PW
+
+### Documentation
+
+[Workflow Creation - Build](/coral/continuous-integration/getting-started/workflow-creation#build)
+
+---
+
+## 3. Manage Build Configurations
+
+### Package Warehouse
+
+The Variant Manage page allows you to modify existing build configurations.
+
+### Coral
+
+Edit workflow settings and navigate to sub-workflow configurations to change build configuration parameters.
+![build-settings](../../../images/pw-migration/build-settings.gif)
+
+### Key Changes
+
+- Use the Workflow Settings wizard's Template section to manage top-level and build workflow configurations
+- Quickly navigate between sub-workflows
+- Real-time configuration updates from other users
+
+### Documentation
+
+[Workflow Creation - Build](/coral/continuous-integration/getting-started/workflow-creation#build)
+
+---
+
+## 4. Preflight of any Configuration Changes
+
+### Package Warehouse
+
+Package Warehouse does not support validating configuration changes before they are applied. Changes to build commands, container images, or other settings are applied immediately, which can lead to build failures if the changes are incorrect.
+
+### Coral
+
+Coral's Advanced Request feature allows you to validate any configuration changes before applying them permanently. You can test changes like build commands, container images, or workflow settings in a trial run. If the workflow run succeeds, the changes are automatically applied; if it fails, the original configuration remains unchanged.
+
+### Key Changes
+
+- Validate configuration changes (build commands, container images, etc.) before applying them
+- Automatic application of changes only after successful workflow run validation
+- Reduces risk of breaking builds with incorrect configuration changes
+- No need to revert changes manually if validation fails
+
+### Documentation
+
+[Create Advanced Request](/coral/workflow-platform/features/create-advanced-request)
+
+---
+
+## 5. Clone Build Configurations
+
+### Package Warehouse
+
+Clone warehouse or variant configurations.
+
+### Coral
+
+Clone entire workflows or individual sub-workflows to quickly replicate configurations.
+![clone-subworkflows](../../../images/clone-subworkflows.png)
+
+### Key Changes
+
+- Selective cloning of sub-workflows
+
+### Documentation
+
+[Clone Workflows](/coral/workflow-platform/features/clone-workflow)
+
+> **Note**: Clone Sub-workflow feature is coming in the next release
+
+---
+
+## 6. Reference Upgrade
+
+### Package Warehouse
+
+PW allows manual reference upgrade using the "Update reference base" button on the warehouse manage page.
+
+### Coral
+
+Update references through [Advanced Requests](/coral/workflow-platform/features/create-advanced-request) or automated reference upgrade workflows.
+
+### Key Changes
+
+- Native support for batch reference upgrades
+
+### Documentation
+
+[Create Advanced Request](/coral/workflow-platform/features/create-advanced-request)
+
+---
+
+## 7. Nightly Builds
+
+### Package Warehouse
+
+Scheduled nightly builds in the warehouse configuration.
+
+### Coral
+
+Schedule automated builds using schedules (or cron expressions). If your nightly builds require different configurations than promote builds, create a separate workflow with dedicated settings.
+
+### Key Changes
+
+- Scheduled actions for complex automation
+
+### Documentation
+
+- [Workflow Run Schedules](/coral/workflow-platform/features/workflow-run-schedules)
+
+---
+
+## 8. Automatic Reference Upgrades
+
+### Package Warehouse
+
+In PW, users can configure reference upgrades to run on a configured schedule.
+
+### Coral
+
+Configure automatic reference upgrades with AU tags and meta updates.
+
+### Key Changes
+
+- Automatic meta file updates when upgrading references
+- AU tag support for detecting available updates
+
+### Documentation
+
+[Auto Reference Update with Meta Update](/coral/continuous-integration/features/standard-workflows/general-build/auto-reference-update-with-meta-update)
+
+---
+
+## 9. Lookahead Support
+
+### Package Warehouse
+
+Lookahead warehouses provide a two-stage evaluation process: changes are first evaluated in the Lookahead warehouse, then automatically queued to the preflight warehouse upon success.
+
+### Coral
+
+Lookahead workflows function similarly to preflight workflows but with key differences: they don't merge changes and use a dedicated service account to set the Verified +1 bit. You can configure lookahead evaluation using either the default Coral lookahead service account or a custom service account of your choice.
+
+### Key Changes
+
+- Custom service accounts for lookahead operations
+- Parallel lookahead evaluation support (subject to cost evaluation)
+
+> **Note**: Parallel lookahead evaluation allows multiple changes to be evaluated simultaneously in the lookahead workflow, significantly reducing overall evaluation time. This feature is subject to cost evaluation based on your team's usage patterns and infrastructure requirements.
+
+### Documentation
+
+[Workflow Creation](/coral/continuous-integration/getting-started/workflow-creation) 
+
+---
+
+## 10. Shared Variants
+
+### Package Warehouse
+
+Shared build variants across warehouses allow multiple warehouses to share common build configurations.
+
+### Coral
+
+Coral implements shared variants differently: all sources (components) that were previously linked via shared variants are configured as sources within a **single workflow**. When changes come in, the corresponding sub-workflows (equivalent to PW variants) are automatically triggered based on the source. Coral supports [source-level pausing](/coral/continuous-integration/features/source-level-pausing), which provides the same control as warehouse-level locking in shared warehouse setups.
+
+### Key Changes
+
+- Single Coral Workflow for a group of components linked via shared variants
+
+### Documentation
+
+- [Source-level Pausing](/coral/continuous-integration/features/source-level-pausing)
+
+---
+
+## 11. Static Analysis
+
+### Package Warehouse
+
+Static analysis integration (Klocwork, Parasoft) for code quality checks.
+
+### Coral
+
+Configure static analysis tools (Klocwork, Parasoft) through the Build template.
+
+### Key Changes
+
+- No major changes. Works similar to PW feature
+
+### Documentation
+
+[Static Analysis](/coral/continuous-integration/features/standard-workflows/general-build/static-analysis)
+
+---
+
+## 12. Warehouse/Variant History
+
+### Package Warehouse
+
+View warehouse configuration history to track changes over time.
+
+### Coral
+
+Configuration History feature tracks all workflow configuration changes with diff views.
+
+### Key Changes
+
+- Complete audit trail of configuration changes
+- Side-by-side diff view of changes
+
+### Documentation
+
+[Configuration History](/coral/workflow-platform/features/configuration-history)
+
+---
+
+## 13. Changing Priority of Requests
+
+### Package Warehouse
+
+Adjust workflow request priorities to control processing order.
+
+### Coral
+
+Update request priorities through the queued requests interface or bulk actions.
+
+### Key Changes
+
+- Bulk priority updates
+- Priority-based queue ordering
+- Request filtering by priority
+
+### Documentation
+
+[Request Bulk Actions](/coral/workflow-platform/features/request-management/request-bulk-actions)
+
+---
+
+## 14. Manual Batching
+
+### Package Warehouse
+
+Manually batch related changes for combined evaluation.
+
+### Coral
+
+Create batches manually through the request management interface.
+
+### Key Changes
+
+- Enhanced batch visualization
+- Dependency tracking within batches
+
+### Documentation
+
+[Request Batching](/coral/workflow-platform/features/request-management/request-batching)
+
+---
+
+## 15. Automatic Batching
+
+### Package Warehouse
+
+Automatic batching of related changes based on configured rules.
+
+### Coral
+
+Configure automatic batching with dependency batching and smart batching strategies.
+
+### Key Changes
+
+- Dependency-based automatic batching
+- Smart batching algorithms
+- Configurable batching strategies
+
+### Documentation
+
+[Automated Batching](/coral/workflow-platform/features/request-management/request-batching#automated-batching)
+
+---
+
+## 16. Dependency Batching
+
+### Package Warehouse
+
+Batch changes based on dependencies to ensure proper evaluation order.
+
+### Coral
+
+Automatic dependency detection and batching with visualization of dependency relationships.
+
+### Key Changes
+
+- Works similar to the PW feature
+
+### Documentation
+
+[Request Batching](/coral/workflow-platform/features/request-management/request-batching#batch-dependents)
+
+---
+
+## 17. Post Sync Command Support
+
+### Package Warehouse
+
+Run custom commands after source sync completes.
+
+### Coral
+
+Configure post-sync commands in the Build template to execute custom commands after source sync.
+
+### Key Changes
+
+- Works very similar to the corresponding PW features
+
+### Documentation
+
+[Post Sync Changes Support](/coral/continuous-integration/features/standard-workflows/general-build/post-sync-changes-support)
+
+---
+
+## 18. Abort Workflows
+
+### Package Warehouse
+
+In PW, workflow runs can be aborted from Electric Commander.
+
+### Coral
+
+Abort workflow runs from the workflow runs page easily with fewer clicks.
+
+### Key Changes
+
+- One button to abort workflow runs
+- Auto-abort on gating build failures
+- Graceful shutdown of running jobs
+
+### Documentation
+
+- [Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs)
+- [Auto-Abort Support](/coral/continuous-integration/features/standard-workflows/general-build/auto-abort-support)
+
+---
+
+## 19. Build Result
+
+### Package Warehouse
+
+View build results and artifacts in Electric Commander.
+
+### Coral
+
+View detailed workflow run results in the Coral Workflow Runs page.
+
+### Key Changes
+
+- Multi-level workflow fanout view
+- Live logs and log streaming
+- Enhanced result visualization
+
+### Documentation
+
+- [Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs)
+- [Build Artifact Validation](/coral/continuous-integration/features/standard-workflows/general-build/build-artifact-validation)
+
+---
+
+## 20. Lock/Unlock Warehouse
+
+### Package Warehouse
+
+Lock warehouses to prevent requests from being processed.
+
+### Coral
+
+Pause queue processing at either the workflow level (all sources) or at individual source levels for more granular control.
+
+![pause-workflow](../../../images/pause-workflow.png)
+![pause-source](../../../images/pause-source.png)
+
+### Key Changes
+
+- Flexibility to pause at source level or workflow level (equivalent to global warehouse locks)
+- Warning indicators when sources are paused
+
+### Documentation
+
+[Source-Level Pausing](/coral/continuous-integration/features/source-level-pausing)
+
+---
+
+## 21. Promote Request Locking
+
+### Package Warehouse
+
+Lock specific promote requests to prevent evaluation while troubleshooting issues or managing queue priorities.
+
+### Coral
+
+Lock individual requests to prevent them from being dispatched while maintaining their position in the queue.
+
+### Key Changes
+
+- Request locking works similarly to PW promote request locks
+- Locked requests remain visible in the queue with clear lock indicators
+
+### Documentation
+
+[Request Locking](/coral/workflow-platform/features/request-management/request-locking)
+
+---
+
+## 22. Component Revision Generation
+
+### Package Warehouse
+
+Generate PCM component revisions automatically when changes are merged to create traceable component versions.
+
+### Coral
+
+Automatically generate PCM component revisions upon successful merge.
+
+### Key Changes
+
+- Native integration with PCM for GitHub sources in addition to Gerrit
+
+### Documentation
+
+[Create Component Revision](/coral/continuous-integration/features/standard-workflows/component-integration/create-component-revision-tag)
+
+---
+
+## 23. Secondary Reference
+
+### Package Warehouse
+
+Sync secondary references to include additional repositories beyond the primary source in your build workspace.
+
+### Coral
+
+Sync secondary references using manifest overlays instead of combined manifest.
+
+### Key Changes
+
+- Uses manifest overlays (similar to LINT Image Integration workflow) instead of creating combined manifests
+- Simplified configuration compared to PW
+
+
+### Documentation
+
+[Secondary References](/coral/continuous-integration/features/source-specifications/secondary-references)
+
+---
+
+## 24. On-Prem Builds
+
+### Package Warehouse
+
+Execute builds on on-premise infrastructure for builds requiring specific hardware or restricted environments.
+
+### Coral
+
+Configure on-premise build execution with organization-level resource pools and non-container build support.
+
+### Key Changes
+
+- Organization-level resource pool management for better control
+
+### Documentation
+
+[Non-Container Build Support](/coral/continuous-integration/features/standard-workflows/general-build/non-container-build-support)
+
+---
+
+## 25. Batch Reference Upgrade
+
+### Package Warehouse
+
+Upgrade multiple references in a single operation to efficiently update dependencies across variants.
+
+### Coral
+
+Batch reference upgrades through Advanced Requests to update multiple sub-workflows simultaneously.
+
+### Key Changes
+
+- Use Advanced Requests to change references for multiple sub-workflows in a single operation
+- More flexible selection of which sub-workflows to update
+- Centralized upgrade management
+
+### Documentation
+- [Advanced Requests](/coral/workflow-platform/features/create-advanced-request)
+- [Auto Reference Update with Meta Update](/coral/continuous-integration/features/standard-workflows/general-build/auto-reference-update-with-meta-update)
+
+---
+
+## Additional Migration Resources
+
+### Planning Your Migration
+
+- **[Feature Status](/coral/migrations/package-warehouse/git/feature-status)** - Track complete feature parity between PW and Coral, including release status
+- **[Shadow Validations](/coral/migrations/package-warehouse/git/shadow-validations)** - Understand the migration timeline and shadow validation process
+
+### Learning Coral
+
+- **[Getting Started with Coral](/coral/continuous-integration/getting-started)** - Step-by-step guide for setting up your first Coral workflow
+- **[Workflow Platform Features](/coral/workflow-platform/features)** - Complete reference for all Coral workflow capabilities
+
+---
+
+## Need Help?
+
+### Workflow Setup and Migration Support
+
+- **New Workflow Creation**: Submit a ticket to [coralhelp@qualcomm.com](mailto:coralhelp@qualcomm.com) to create Component CI workflows. Include your Coral Organization name or request one to be created.
+- **Migration Questions**: Contact the QSWAT team through support channels listed in the [Shadow Validations documentation](/coral/migrations/package-warehouse/git/shadow-validations)
+
+### Documentation and Technical Support
+
+- **Technical Documentation**: Browse the [Getting Started with Coral](/coral/continuous-integration/getting-started) guide for detailed implementation instructions
+- **Feature Questions**: Each feature section above links to relevant documentation for in-depth information

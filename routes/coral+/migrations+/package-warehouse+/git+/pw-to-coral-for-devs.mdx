@@ -1,0 +1,88 @@
+---
+title: Package Warehouse to Coral -  Developer Guide
+---
+
+# {frontmatter.title}
+
+This guide covers the key topics developers need to know when transitioning from Package Warehouse (PW) to Coral. Learn how to check build status, debug workflow issues, and trigger rebuilds using Coral's Gerrit integration.
+
+## Overview
+
+As a developer working with Coral, you'll primarily interact with the system through Gerrit. Coral provides better visibility into workflow execution and evaluation readiness.
+
+---
+
+## Checking Evaluation Readiness
+
+### Understanding Why Your Change Isn't Building
+
+If your Gerrit change isn't being evaluated by Coral, you can quickly diagnose the issue using the **Tasks** tab on the Gerrit change page. This tab shows the evaluation prerequisites and clearly indicates which conditions are preventing your change from being queued.
+
+![gerrit-task-readiness](../../../images/pw-migration/coral-task-readiness.png)
+
+### Common Evaluation Blockers
+
+The Tasks tab will show you if evaluation is blocked due to:
+- **Missing approvals** - Required approvals are pending
+- **Failed prerequisites** - Dependencies or parent changes haven't passed
+- **Workflow prerequisites** - Other CI workflows haven't completed yet
+
+
+---
+
+## Viewing Build Results and Logs
+
+### Accessing Workflow Run Results
+
+View your workflow run results and build logs directly from Gerrit using the **Checks** tab on your change page. This tab provides:
+- **Overall workflow status** - See if all build configurations passed or failed
+- **Individual build results** - Check each sub-workflow (build configuration) separately
+- **Direct links to Coral** - Click through to detailed workflow run pages for logs and artifacts
+
+![workflow-run-results](../../../images/pw-migration/workflow-results-from-gerrit-checks.gif)
+
+### Navigating to Detailed Logs
+
+From the Checks tab, you can navigate to:
+- The main **Workflow Run** page - Shows overall execution and timing
+- Individual **Sub-Workflow Run** pages - Access detailed logs for specific build configurations
+
+This provides significantly more transparency than Package Warehouse's email-based notifications.
+
+---
+
+## Triggering Rebuilds
+
+### Resetting the Verified Vote
+
+To rerun a workflow (for example, after a transient failure or infrastructure issue), use the **RESET VERIFIED** button in the Checks tab. This will:
+1. Clear the existing verified vote
+2. Re-trigger evaluation of your change
+3. Queue a new workflow run
+
+![reset-verified-bit](../../../images/pw-migration/reset-verified-bit.png)
+
+
+---
+
+## Additional Resources
+
+- **[Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration)** - Detailed documentation on task-based evaluation readiness
+- **[Gerrit Post Actions](/coral/continuous-integration/features/gerrit-post-actions)** - How Coral integrates with Gerrit (checks, votes, comments)
+
+### Migration Information
+
+- **[Complete Migration Guide](/coral/migrations/package-warehouse/git/pw-to-coral)** - Feature-by-feature comparison of PW and Coral
+- **[Feature Status](/coral/migrations/package-warehouse/git/feature-status)** - Track feature parity and release status
+
+### Getting Started
+
+- **[Getting Started with Coral](/coral/continuous-integration/getting-started)** - Comprehensive guide for new Coral users
+
+---
+
+### Support Channels
+
+- **Migration Questions**: Contact the QSWAT team through support channels listed in the [Shadow Validations documentation](/coral/migrations/package-warehouse/git/shadow-validations)
+- **Workflow Issues**: Submit a ticket to [coralhelp@qualcomm.com](mailto:coralhelp@qualcomm.com)
+- **Documentation**: Browse the [Getting Started with Coral](/coral/continuous-integration/getting-started) guide for detailed information

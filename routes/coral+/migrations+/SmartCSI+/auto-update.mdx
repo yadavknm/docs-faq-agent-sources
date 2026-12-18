@@ -1,0 +1,63 @@
+---
+title: Automatic Updates
+---
+
+# {frontmatter.title}
+
+Coral can automatically keep CSI workflows up to date when an approved build
+or an image composition changes. These updates are controlled by the
+[auto-update configuration](./workflow-configuration/auto-update).
+
+## Automatic Reference Build Updates
+
+When a new build is approved for a Software Image, Coral can update eligible
+older child build workflows to use the new build. The update can include:
+
+- The approved build reference.
+- The Perforce component sources from the approved build.
+- The `component.json` source for the software image.
+- The build command and build container image, when enabled in the configuration.
+
+The changes are first included in an evaluation request. If the evaluation is
+successful, Coral saves the updated configuration to the workflow. If the
+evaluation is unsuccessful, the updated configuration is not saved.
+
+Only components included as sources in the relevant workflow are evaluated when
+their changes trigger a workflow run. A component that is present in a
+reference build but is not declared as a workflow-level source will not trigger
+a workflow run when changes are submitted for it. If that behavior is needed,
+[add the component as a workflow source](./workflow-configuration/sources-and-triggers).
+
+## Automatic Composition Updates
+
+When the PCM composition of a Software Image changes, Coral can update the
+workflow-level sources and their change-list triggers to match the current PCM
+composition. This means that PCM-defined components can automatically trigger
+workflow runs when their changes are submitted.
+
+PCM is the authoritative composition for this update. If a component is
+present in ARIS but not in PCM, Coral will not add it automatically. Add it as
+a [workflow-level source](./workflow-configuration/sources-and-triggers) if
+it needs to be covered by Coral.
+
+The composition update rebuilds the workflow-level source list from PCM. As a
+result, a manually added source that is not present in PCM can be removed by a
+later automatic composition update. Keep this in mind when adding sources that
+are not part of the PCM composition.
+
+When adding a workflow-level source that can trigger builds, remove the
+redundant copy from the child build workflow. A source in a child build alone
+cannot trigger a workflow run; the source must be declared at the workflow
+level for its changes to trigger Coral.
+
+To remove or modify sources on a child build sub-workflow,
+first navigate to the sub-workflow's
+[configuration](./workflow-configuration+/workflow-template-inputs.mdx#editing-build-sub-workflows).
+From the configuration panel on the right (the same area you edit workflow inputs)
+you can select a "Sources" view, which shows all sources on the child sub-workflow.
+Sources from the parent workflow will be marked as inherited and can be disabled
+for just the child if desired.
+Sources specific to the child build workflow can also be edited, added, or removed here.
+The source editor flow is the same as when editing sources for the parent workflow.
+
+![Child Source Management](./images/build_sources.png)

@@ -1,0 +1,448 @@
+---
+title: Workflow Template Examples
+---
+
+## Simple Example Coral Templates
+
+### 1. Simple Job with Compute, Workspace, and Container Specification
+
+#### Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      application:
+        type: string 
+        default: BaaS QA
+      externalId:
+        type: string
+      labels:
+        type: string
+      overrides.applicationSettings:
+        type: string
+      provider:
+        type: string
+        default: AWS
+      containment:
+        type: string
+        default: Qualnet
+      build.enabled:
+        type: boolean 
+      buildContainerImageName:
+        type: string
+        default: stormchaser-test/automation-tests
+        required: true
+      buildContainerImageTag:
+        type: string
+        default: latest
+        required: true
+      buildTimeoutInMinutes:
+        type: number
+        default: 60
+      buildRunCommand:
+        type: string
+        required: true
+      buildExpectedExitCodes:
+        type: number
+        required: true
+      
+defaults:
+  coral.actions/configuration:
+    application: ${{ inputs.application }}
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+  runs-on:
+    coral.actions/resource:
+      compute:
+        compute-type: ${{ inputs.computeType }}
+        provider: ${{ inputs.provider }}
+        containment: ${{ inputs.containment }}
+      workspace:
+        size-gb: ${{ inputs.sizeInGB }}
+
+jobs:
+  build:
+    timeout-minutes: ${{ inputs.buildTimeoutInMinutes}}
+    coral.actions/enabled: ${{ inputs.build.enabled }}
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/${{ inputs.buildContainerImageName }}:${{ inputs.buildContainerImageTag }}
+            init: false
+            name: build-container
+            primary: true
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c            
+            env: 
+              PATH: "/usr/bin/baas:/usr/local/bin:/usr/bin:/bin"
+    steps:
+      - run: ${{ inputs.buildRunCommand }}
+        coral.actions/expected-exit-codes: ${{ inputs.buildExpectedExitCodes }}
+```
+
+#### Inputs:
+
+```json
+{
+  "source": "<source-url-of-template>",
+  "values": {
+    "externalId": "TestExternalId",
+    "labels": [
+      {
+        "name": "QSWATQA",
+        "value": "StormchaserCoralTemplateL1L2_BuildUploadWF",
+        "isResourceLabel": true
+      }
+    ],
+    "build": {
+      "enabled": true
+    },
+    "buildRunCommand": "mkdir -p qswat_proc Crm build && echo \"Hello SCQA World!\" > qswat_proc/HelloWorld.txt && echo \"public class App {}\" > Crm/App.java && echo \"print('CRM')\" > Crm/crm.py && echo \"Build Notes\" > build/build.txt && echo \"Build Log\" > build/build.log",
+    "buildExpectedExitCodes": [
+      0
+    ]
+  }
+}
+```
+### 2. Disabling Jobs
+
+**Description:** Demonstrates the use of job disabling, container specification, and run conditions.
+
+#### Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      application:
+        type: string        
+        default: BaaS QA
+      externalId:      
+        type: string
+      labels:
+        type: string      
+      overrides.applicationSettings:
+        type: string     
+      sizeInGB:
+        type: number      
+        default: 10
+      throughputInMibps:
+        type: number
+        default: 500
+      workspaceType:
+        type: string      
+        default: SSD
+      slidingExpirationInMinutes:
+        type: number    
+        default: 45
+      absoluteExpirationInMinutes:
+        type: number    
+        default: 45
+      computeType:
+        type: string       
+        default: GeneralPurpose
+      minimumMemory:
+        type: number
+        required: true
+        default: 1
+      provider:
+        type: string     
+        default: AWS
+      containment:
+        type: string     
+        default: Qualnet
+      build.enabled:
+        type: boolean     
+      compile.enabled:
+        type: boolean
+      misc.enabled:
+        type: boolean 
+      buildContainerImageName:
+        type: string
+        default: stormchaser-test/automation-tests
+        required: true
+      buildContainerImageTag:
+        type: string
+        default: latest
+        required: true
+      timeoutInMinutes:
+        type: number
+        default: 60
+      buildContinueOnError:
+        type: boolean
+        default: false
+      buildStep1:
+        type: string
+      buildStep2:
+        type: string
+      subjob:
+        type: string
+        required: true
+      compileStep1:
+        type: string
+      compileStep2:
+        type: string
+      compileContinueOnError:
+        type: boolean
+        default: false
+      upload:
+        type: string
+        required: true
+      uploadContinueOnError:
+        type: boolean
+        default: false
+      miscContinueOnError:
+        type: boolean
+        default: false
+            
+defaults:
+  coral.actions/configuration:
+    application: ${{ inputs.application }}
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+  runs-on:
+    coral.actions/resource:
+      compute:
+        compute-type: ${{ inputs.computeType }}
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: ${{ inputs.provider }}
+        containment: ${{ inputs.containment }}
+      workspace:
+        size-gb: ${{ inputs.sizeInGB }}
+        workspace-type: ${{ inputs.workspaceType }}
+        throughput-in-mibps: ${{ inputs.throughputInMibps }}
+        sliding-expiration-in-minutes: ${{ inputs.slidingExpirationInMinutes }}
+        absolute-expiration-in-minutes: ${{ inputs.absoluteExpirationInMinutes }}
+
+jobs:
+  build:
+    timeout-minutes: ${{ inputs.timeoutInMinutes}}
+    coral.actions/enabled: ${{ inputs.build.enabled }}
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/${{ inputs.buildContainerImageName }}:${{ inputs.buildContainerImageTag }}
+            init: false
+            name: build-container
+            primary: true
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c            
+            env: 
+              PATH: "/usr/bin/baas:/usr/local/bin:/usr/bin:/bin"
+    steps:
+      - run: ${{ inputs.buildStep1.runCommand }}
+        coral.actions/expected-exit-codes: ${{ inputs.buildStep1.expectedExitCodes }}
+
+  compile:
+    timeout-minutes: ${{ inputs.timeoutInMinutes}}
+    coral.actions/enabled: ${{ inputs.compile.enabled }}
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/base-ubuntu-baas:22.04.20240725.3
+            init: false
+            name: compile-container
+            primary: true
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c  
+            dependencies:      
+              - condition: ServiceStarted
+                depends-on: crm-workflow-clis
+            mounts:
+              - read-only: true
+                source-volume: crm-workflow-clis 
+                container-path: /usr/bin/crm
+            env: 
+              PATH: "/usr/bin/baas:/usr/local/bin:/usr/bin:/bin"
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/bi.workflow/cli/qswat-workflow-cli:latest
+            init: false
+            name: crm-workflow-clis
+            primary: false
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c  
+            command:
+              - tail -f /dev/null
+            mounts:
+              - read-only: true
+                source-volume: crm-workflow-clis 
+                container-path: /usr/src/app
+            env: 
+              PATH: "PATH=/usr/bin/baas:/usr/local/bin:/usr/bin:/bin"
+        volumes:
+          - name: crm-workflow-clis
+    steps:
+      - run: ${{ inputs.compileStep1.runCommand }}
+        coral.actions/expected-exit-codes: ${{ inputs.compileStep1.expectedExitCodes }}
+
+  job-running-on-different-resource:
+    runs-on:
+      coral.actions/resource:
+        compute:
+          compute-type: ${{ inputs.subjob.computeType }}
+          minimum-memory-gb: ${{ inputs.subjob.minimumMemory }}
+          provider: ${{ inputs.subjob.provider }}
+          containment: ${{ inputs.subjob.containment }}
+        workspace:
+          size-gb: ${{ inputs.subjob.sizeInGB }}
+          workspace-type: ${{ inputs.subjob.workspaceType }}
+          throughput-in-mibps: ${{ inputs.throughputInMibps }}
+          sliding-expiration-in-minutes: ${{ inputs.slidingExpirationInMinutes }}
+          absolute-expiration-in-minutes: ${{ inputs.absoluteExpirationInMinutes }}
+    timeout-minutes: ${{ inputs.subjob.buildTimeoutInMinutes}}
+    coral.actions/enabled: ${{ inputs.subjob.enabled }}
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/${{ inputs.subjob.containerImageName }}:${{ inputs.subjob.containerImageTag }}
+            init: false
+            name: compile-container
+            primary: true
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c            
+            env: 
+              PATH: "/usr/bin/baas:/usr/local/bin:/usr/bin:/bin"
+    steps:
+      - run: ${{ inputs.subjob.runCommand }}
+        shell: Bash
+        coral.actions/expected-exit-codes: ${{ inputs.subjob.expectedExitCodes }}
+
+  uploadArtifacts:
+    coral.actions/enabled: ${{ inputs.upload.enabled }}
+    continue-on-error: ${{ inputs.uploadContinueOnError }}
+    needs: 
+      - build
+      - compile
+      - job-running-on-different-resource
+    coral.actions/run-conditions:
+      - name: build
+        outcomes:
+          - Succeeded
+          - Failed
+      - name: compile
+        outcomes:
+          - Succeeded
+          - Failed
+      - name: job-running-on-different-resource
+        outcomes:
+          - Succeeded
+          - Failed
+    steps:
+      - uses: "!WAAS/CopyWorkspaceArtifacts"
+        with: ${{ inputs.upload.with }}
+
+  misc:
+    timeout-minutes: ${{ inputs.timeoutInMinutes}}
+    coral.actions/enabled: ${{ inputs.misc.enabled }}
+    continue-on-error: ${{ inputs.miscContinueOnError }}
+    needs: 
+      - uploadArtifacts
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/qswat.sc.1.0:latest
+            init: false
+            name: misc-container
+            primary: true
+            essential: true
+            entry-point:
+              - /bin/bash
+              - -c            
+            env: 
+              PATH: "/usr/bin/baas:/usr/local/bin:/usr/bin:/bin:/pkg/qct/qctss/linux/bin"
+    steps:
+      - run: echo "Miscellaneous Job"
+        shell: Bash
+```
+#### Inputs:
+```json
+{
+  "source": "<source-url-of-template>",
+  "values": {
+    "externalId": "testDisablingJobs",
+    "labels": [
+      {
+        "name": "QSWATQA",
+        "value": "StormchaserCoralTemplateL1L2",
+        "isResourceLabel": true
+      }
+    ],
+    "build": {
+      "enabled": true
+    },
+    "compile": {
+      "enabled": true
+    },
+    "misc": {
+      "enabled": true
+    },
+    "buildStep1": {
+      "name": "task1",
+      "runCommand": "mkdir qswat_proc && echo \"Hello, world!\" > BuildProducts.txt",
+      "expectedExitCodes": [
+        0
+      ]
+    },
+    "compileStep1": {
+      "name": "taskNo1",
+      "runCommand": "whoami",
+      "expectedExitCodes": [
+        0
+      ]
+    },
+    "subjob": {
+      "enabled": true,
+      "computeType": "MemoryOptimized",
+      "minimumMemory": 2,
+      "provider": "AWS",
+      "containment": "CCE",
+      "sizeInGB": 12,
+      "workspaceType": "SSD",
+      "buildTimeoutInMinutes": 50,
+      "containerImageName": "stormchaser/base-ubuntu-baas",
+      "containerImageTag": "22.04.20240725.3",
+      "runCommand": "exit 0",
+      "expectedExitCodes": [
+        0
+      ]
+    },
+    "upload": {
+      "enabled": false,
+      "with": {
+        "artifacts": [
+          {
+            "artifactName": "default",
+            "type": "CopySpec",
+            "regexes": [
+              "^(?!.*\\.log$).*"
+            ],
+            "prefixes": [],
+            "expirationInMinutes": 30,
+            "tags": []
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+#### Graph:
+
+**Note: uploadArtifacts is disabled**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![graph](../../../images/disable-job.png)
+
+</div>

@@ -1,0 +1,183 @@
+---
+title: Automatic Configuration
+---
+
+# {frontmatter.title}
+
+During [workflow bring up](../workflow-bringup),
+all build sub-workflows are created and all inputs are automatically populated.
+After this no builds are added and inputs are not automatically updated,
+so if you wish to modify the workflow's inputs,
+you must do so through the Coral UI.
+
+First navigate to the Edit Workflow page of your workflow,
+then to the Template section.
+
+![Edit Workflow](../images/workflow_edit.png)
+
+![Edit Template](../images/execution_flow_config.png)
+
+Inputs are organized into groups.
+To modify an input, first click on the group name in the UI,
+which will expand a menu to edit inputs from that group.
+
+The most common inputs you may need to modify are on the Build sub-workflows.
+The [Workspace](#workspace-inputs) group has a "Max Workspace Size" input
+that determine available disk space for the build environment,
+and the [Compute](#compute-inputs) group has a "Memory" input
+that determines memory specs for the machine running a build.
+These will have to be tailored to your particular build
+so that your build has enough compute resources
+and can complete successfully.
+
+## Common Inputs
+
+### Compute Inputs
+
+Both the Execution workflow and the Build workflow have
+a "Compute" section in their inputs,
+so they are described only once in this section.
+However, they must be individually configured for each workflow/sub-workflow.
+All of the "Compute" inputs are selected from dropdown menus
+unless otherwise specified.
+
+![Compute Inputs](../images/inputs_compute.png)
+
+- Workflow Region
+    - Region to use compute from to run the workflow on.
+- Workflow Environment
+    - Whether to run the workflow on the Qualnet or CCE network.
+- Compute Provider
+    - Whether to provision a machine from AWS or On-Prem.
+- Compute Architecture
+    - Whether to use an AMD64 or ARM64 machine.
+- Machine Image (optional, string input)
+    - Optional AMI id to use for compute.
+- Compute Type
+    - Specifies use of a specific type of EC2 instance.
+- Memory (numeric input)
+    - Required memory specs for compute.
+- Operating System
+    - What operating system to run the workflow on.
+- Compute Purpose
+    - Label for On-Prem machines.
+
+## Execution Flow Inputs
+
+### General Inputs
+
+![Execution General Inputs](../images/execution_inputs_general.png)
+
+- Workflow Timeout
+    - Workflow exits early as failed if
+    it has not naturally completed within this time frame.
+- Software Image
+    - The name of the Software Image being evaluated.
+- Enable Move CRs to Devcomplete step
+    - If enabled, Change Tasks linked by Perforce jobs will be considered
+        for movement to a completed state in Orbit after a successful evaluation
+    - To have Change Tasks completed, you must also configure the
+        [Devcomplete config](./devcomplete-revisions-notifications)
+        to match the Software Image/Software Component in this workflow.
+        Enabling this input by itself is not enough!
+- Enable Submit Component Revisions step
+    - If enabled, new Software Component revisions be considered
+        for submission to ARIS after a successful evaluation.
+    - To have Component revisions submitted, you must also configure the
+        [Component Revision config](./devcomplete-revisions-notifications)
+        to match the Software Image/Software Component in this workflow.
+        Enabling this input by itself is not enough!
+
+## Editing Build Sub-workflows
+
+To modify a build sub-workflow,
+first click on the the builds job in the main template.
+In the area where input groups are usually shown,
+you will see a list of build sub-workflows.
+From here you can make copies of, edit the inputs of,
+[reset](../../../workflow-platform+/features+/reset-workspaces)
+the workspaces of, delete, and enable or disable build sub-workflows.
+
+![Editing Sub-workflows](../images/template_view_sub_workflows.png)
+
+You will also be able to add new builds.
+After clicking on the "Add" button,
+you must give your new build a name
+and select the "CSI Build" option
+from the "Workflow Template" drop down menu.
+
+![Adding Sub-workflows](../images/creating_new_build.png)
+
+## Build Flow Inputs
+
+### General Inputs
+
+![Build General Inputs](../images/build_inputs_general.png)
+
+- Software Image
+    - Name of the Software Image being evaluated.
+- Is Gated
+    - If enabled, this build will cause the workflow to fail if the build fails.
+        Otherwise, the overall workflow can still have a successful state
+        even if the build fails.
+- Workflow Timeout:
+    - Workflow exits early as failed if
+    it has not naturally completed within this time frame.
+- Run Build as root:
+    - If enabled, the build steps are run as the root user.
+
+### Workspace Inputs
+
+![Build Workspace Inputs](../images/build_inputs_workspace.png)
+
+- Incremental Enabled
+    - If enabled, the workspace will be reused between workflow runs.
+        This allows for builds to start running from the ending state
+        of the previous workflow run.
+- Max Workspace Size:
+    - How much disk space the workspace must have.
+        If this value changes and you have enabled incremental builds,
+        you must also
+        [expire](../../../workflow-platform+/features+/reset-workspaces)
+        your workspace for this to take effect
+        (otherwise whatever workspace you used last will continue to be used
+        without accounting for the change in workspace size).
+- Sliding Workspace Expiration:
+    - After this amount of time, a workspace will expire
+        even when incremental builds are enabled.
+        The next workflow run will use a fresh workspace and will not be able
+        to take advantage of the incremental build.
+
+### Build Inputs
+
+![Build Build Inputs](../images/build_inputs_build.png)
+
+- Secret Labels for Build
+    - Secret labels required during the build.
+- Build Command
+    - Command to run the build.
+- Full Build Command
+    - Command to run a clean build without using incremental builds.
+        This command will be used if
+        [queueing an evaluation request](../evaluation-requests)
+        on demand with the "Force Full Build" setting enabled.
+- Build Container Image
+    - Container to run the build inside.
+- Use Compile Package Containers
+    - Whether or not the build relies on tools provided
+        by compile package containers.
+- Build Timeout
+    - Build exits early as failed if
+        it has not naturally completed within this time frame.
+- Expected Artifacts Path
+    - A list of expected build artifacts whose presence after the build
+        can be checked as part of validating a build success.
+
+### Manifest Inputs
+
+![Build Manifest Inputs](../images/build_inputs_manifest.png)
+
+- Build ID
+    - ID used in the created manifest.
+- Manifest Path
+    - Directory where the manifest should be created by the workflow.

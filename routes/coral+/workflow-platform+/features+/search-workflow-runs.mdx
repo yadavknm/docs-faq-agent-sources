@@ -1,0 +1,139 @@
+---
+title: Search Workflow Runs
+---
+
+# {frontmatter.title}
+
+Search Workflow Runs lets you find and filter workflow runs across all workflows in an organization. It opens in a dedicated search page with advanced filtering, shareable URLs, and paginated results.
+
+## Accessing Search
+
+1. Navigate to a workflow.
+2. Click the **Search** button in the workflow runs card header.
+3. The search page opens in a new browser tab with the current organization and workflow pre-selected.
+
+![search-button](../../images/search-workflow-runs/search-button.png)
+
+## Search Filters
+
+### Organization (Required)
+
+A filterable dropdown listing all organizations you have access to. An organization must be selected before any other filters take effect. Changing the organization resets the workflow selection.
+
+### Workflow Name (Required)
+
+A multi-select dropdown with infinite scroll. Type to search by name — results are debounced as you type. At least one workflow must be selected before you can apply the search. Long workflow names are truncated in the dropdown and shown in full on hover via a tooltip.
+
+### Category
+
+Currently fixed to **Workflow Runs** and cannot be changed.
+
+![filter-panel](../../images/search-workflow-runs/filter-panel.png)
+
+### Advanced Filters (Search Input)
+
+The search input follows a guided three-step flow: **Select Key** → **Select Operator** → **Enter Value**. Each completed filter appears as a dismissable chip below the input.
+
+#### Adding an enum filter (Status, Outcome)
+
+![add-filter-enum](../../images/search-workflow-runs/add-filter-enum.gif)
+
+#### Adding a date/time filter (Started On)
+
+![add-filter-datetime](../../images/search-workflow-runs/add-filter-datetime.gif)
+
+#### Adding a text filter (Inputs)
+
+![add-filter-inputs](../../images/search-workflow-runs/add-filter-inputs.gif)
+
+#### Available Filter Fields
+
+| Filter Key | Operators | Value Type | Description |
+|---|---|---|---|
+| Workflow Run Name | `=`, `contains`, `in` | Free text | Match by run name |
+| Run ID | `=`, `in` | Free text | External workflow run ID |
+| Status | `in`, `not in` | Enum dropdown | Starting, Launching, Running, Completed, Failed, LaunchFailed, Aborted |
+| Outcome | `in`, `not in` | Enum dropdown | Pending, Succeeded, Failed, Aborted, Error |
+| Requester | `=`, `contains`, `in` | Free text | Who requested the run |
+| Started On | `>=`, `<=` | Date picker | Filter by start date/time |
+| Change Number | `=`, `contains`, `in` | Free text | Source change identifier |
+| Inputs | `contains` | Free text | Search within run inputs (JSON path queries) |
+
+#### Operator Reference
+
+| Operator | Meaning |
+|---|---|
+| `=` | Exact match |
+| `contains` | Substring / partial match |
+| `in` | One of multiple comma-separated values |
+| `not in` | Exclude multiple comma-separated values |
+| `>=` | On or after date |
+| `<=` | On or before date |
+
+#### Filter Behaviors
+
+- Multiple values for the same field with `=` are automatically merged into an `in` filter.
+- Multiple `in` or `not in` values for the same field merge into a single filter.
+- Combine `>=` and `<=` on **Started On** to create a date range (between) query.
+- Filters appear as dismissable chips below the search input.
+- Press **Backspace** when the input is empty to remove the last filter.
+- Press **Escape** to cancel an in-progress filter entry.
+
+## Applying Search & Viewing Results
+
+### Apply Button
+
+The **Apply** button is enabled when an organization is selected and at least one workflow is chosen. If it is disabled, hover over it to see which requirement is not met.
+
+### Clear All Button
+
+Resets all filters, workflow selections, and the category. Clears any displayed search results.
+
+![search-results](../../images/search-workflow-runs/search-results.png)
+
+### Search Results
+
+Results are sorted by start date with the newest runs first. Each result card shows:
+
+- **Status icon** — color-coded left border indicating the run state
+- **Timer** — elapsed or total duration of the run
+- **Start date/time** — when the run began
+- **Requested by** — the user, trigger, or schedule that initiated the run
+- **Run name** — a clickable link that opens the run details page in a new tab
+- **Source assets** — VCS icon and a link to the source description
+- **Change owners** — user avatars for the associated change
+
+### Navigating to Run Details
+
+Click a run name to open the full run details page. The URL follows the format:
+
+```
+{baseUrl}/{orgId}/workflows/{workflowName}/runs/{externalRunId}
+```
+
+Runs that failed to launch (no external ID) are shown as non-clickable text with the title **Launch Failed for {name}**.
+
+### Pagination
+
+- **Default page size:** 10 results
+- **Options:** 10, 20, 30, or 40 results per page
+- Page navigation controls appear at the bottom of the results list
+
+## Shareable URLs
+
+All search state is persisted in URL query parameters so you can share a search with others.
+
+| Parameter | Description |
+|---|---|
+| `org` | Organization identifier |
+| `category` | Search category (currently `Workflow Runs`) |
+| `wf` (repeated) | Selected workflow names |
+| `filter` (repeated) | Serialized as `Key~Operator~Value` |
+
+When someone opens a shared URL that contains an organization and at least one workflow, the search fires automatically — no manual **Apply** click is needed.
+
+## Tips
+
+- Use the `in` operator to search for multiple values at once (e.g., several Run IDs in one filter).
+- Combine **Status** and **Started On** filters to narrow down recent failures.
+- Bookmark a filtered search URL for quick access to commonly used queries.

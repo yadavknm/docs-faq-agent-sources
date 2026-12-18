@@ -1,0 +1,68 @@
+---
+title: Viewing Workflow Run Details
+---
+
+# {frontmatter.title}
+
+After [navigating](./workflow#coral-ui)
+to the page of any workflow,
+all past workflow runs and their outcomes will be displayed in a list
+at the bottom of the page.
+To view the details of a particular workflow run,
+click the bolded title of the run.
+
+![Workflow Main Page](./images/workflow_run_button.png)
+
+This will take you to the details page of root workflow of the workflow run
+(the Execution Flow workflow template).
+
+Coral workflow run notification emails contain links directly to the workflow run
+the notification is for.
+To navigate to the workflow run details from a Coral workflow run notification email,
+click on the workflow run id in the table labelled "Workflow Run Details"
+at the top of the email.
+
+![Workflow Run Email](./images/workflow_run_email.png)
+
+## Execution Flow Details
+
+At the top of this page, an overview of the workflow is shown
+as a directed graph giving the order and outcome of each job in the workflow.
+The outcome of each Build sub-workflow is displayed as well
+underneath the main graph in a list titled "Builds".
+The [job details](#build-flow-details) for each Build sub-workflow can be viewed
+by clicking on the bolded title of each Build sub-workflow in the list.
+
+![Workflow Details](./images/workflow_run_jobs.png)
+
+To view the logs of any of the jobs in the workflow,
+click on the job in the workflow graph.
+The logs for that job will pop up beneath the graph
+alongside options to view the logs in full screen or download them.
+Very large logs will be truncated and must be downloaded to be fully viewed.
+
+![Job Logs](./images/job_logs.png)
+
+Underneath the workflow jobs details there is a section labelled "Output"
+which lists all of the change lists that were evaluated in this workflow run,
+as well as who submitted it, what component revisions were submitted for it,
+and what change requests were updated as a result.
+
+![Workflow Outcomes](./images/evaluation_details.png)
+
+At the very bottom of the page there is a "Requests" section
+which lists the evaluation request id that caused this workflow run.
+There, every change list that was evaluated will be listed,
+and will link to the perforce swarm where the details of that change list
+can be examined.
+
+![Change Lists](./images/changelists.png)
+
+## Build Flow Details
+
+The [details page](#execution-flow-details) of any Build Flow sub-workflow
+is laid out similarly to the Execution Flow details page.
+Each job in the Build Flow sub-workflow is displayed in a graph,
+and the logs of each job can be expanded by clicking on the job in the graph.
+
+![Build Flow Details](./images/sub_workflow_run_details.png)

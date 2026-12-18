@@ -1,0 +1,715 @@
+---
+title: Reusable Workflows with Strategy
+---
+
+## Examples of Reusable Workflows with Strategy
+
+### 1. Reusable Workflow with Strategy and Resource Defined
+
+#### Parent Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        type: number
+      minimumMemory:
+        type: number
+      externalId:
+        required: false
+        type: string
+      labels:
+        description: 'List of labels input as a string'
+        type: string
+        required: false
+      targets:
+        type: string
+        required: true
+      variants:
+        type: string
+        required: true
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+    overrides:
+      applicationSettings:
+        - name: JenkinsJobPipelineDynamicGroovyVersion
+          value: v2
+        - name: JenkinsJobPipelineName
+          value: job-pipeline-v2
+
+jobs:
+  test-job-1:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+  test-reusable-job:
+    strategy:
+        matrix:
+            variants: ${{ inputs.variants }}
+            targets: ${{ inputs.targets }}
+    uses: <reusable-source>
+    with:
+        variant: ${{ matrix.variants }}
+        target: ${{ matrix.targets }}
+        workspaceSizeInGB: ${{ inputs.workspaceSizeInGB }}
+        minimumMemory: ${{ inputs.minimumMemory }}
+    needs: test-job-1
+    name: test-reusable-job_${{ matrix.variants.name }}_${{ matrix.targets }}
+  test-job-2:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+    needs: test-reusable-job
+```
+
+#### Reusable Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-external-id
+        required: false
+        type: string
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-job:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Inputs:
+
+```json
+{
+	"source": "<parent-workflow-source>",
+	"values": {
+		"minimumMemory": 10,
+		"workspaceSizeInGB": 10,
+		"externalId": "test-reusable-with-matrix",
+		"labels": [
+			{
+				"name": "UserName",
+				"value": "qswatworkflowsvc",
+				"is-resource-label": false
+			},
+			{
+				"name": "Purpose",
+				"value": "Test-Coral-asevana"
+			}
+		],
+		"variants": [
+			{
+				"name": "variant1"
+			},
+			{
+				"name": "variant2"
+			}
+		],
+		"targets": [
+			"target1",
+			"target2",
+			"target3",
+			"target4",
+			"target5"
+		]
+	}
+}
+```
+
+#### Graph:
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![graph](../../../images/reusable-workflows-with-strategy.png)
+
+</div>
+
+### 2. Reusable Workflow with Strategy and Resource Defined (Serial Ordering)
+
+#### Parent Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        type: number
+      minimumMemory:
+        type: number
+      externalId:
+        required: false
+        type: string
+      labels:
+        description: 'List of labels input as a string'
+        type: string
+        required: false
+      targets:
+        type: string
+        required: true
+      variants:
+        type: string
+        required: true
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+    overrides:
+      applicationSettings:
+        - name: JenkinsJobPipelineDynamicGroovyVersion
+          value: v2
+        - name: JenkinsJobPipelineName
+          value: job-pipeline-v2
+
+jobs:
+  test-job-1:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+  test-reusable-job:
+    strategy:
+        matrix:
+            variants: ${{ inputs.variants }}
+            targets: ${{ inputs.targets }}
+    uses: <reusable-workflow-source>
+    with:
+        variant: ${{ matrix.variants }}
+        target: ${{ matrix.targets }}
+        workspaceSizeInGB: ${{ inputs.workspaceSizeInGB }}
+        minimumMemory: ${{ inputs.minimumMemory }}
+    needs: test-job-1
+    name: test-reusable-job_${{ matrix.variants.name }}_${{ matrix.targets }}
+    coral.actions/disable-parallel: true
+  test-job-2:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+    needs: test-reusable-job
+```
+
+#### Reusable Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-external-id
+        required: false
+        type: string
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-job:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Inputs:
+
+```json
+{
+	"source": "<parent-workflow-source>",
+	"values": {
+		"minimumMemory": 10,
+		"workspaceSizeInGB": 10,
+		"externalId": "test-reusable-with-matrix",
+		"labels": [
+			{
+				"name": "UserName",
+				"value": "qswatworkflowsvc",
+				"is-resource-label": false
+			},
+			{
+				"name": "Purpose",
+				"value": "Test-Coral-asevana"
+			}
+		],
+		"variants": [
+			{
+				"name": "variant1"
+			},
+			{
+				"name": "variant2"
+			}
+		],
+		"targets": [
+			"target1",
+			"target2",
+			"target3"
+		]
+	}
+}
+```
+
+#### Graph:
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![graph](../../../images/reusable-workflows-with-strategy-serial.png)
+
+</div>
+
+### 3. Reusable Workflow with Strategy and Resource Not Defined
+
+#### Parent Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        type: number
+      minimumMemory:
+        type: number
+      externalId:
+        required: false
+        type: string
+      labels:
+        description: 'List of labels input as a string'
+        type: string
+        required: false
+      targets:
+        type: string
+        required: true
+      variants:
+        type: string
+        required: true
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+    overrides:
+      applicationSettings:
+        - name: JenkinsJobPipelineDynamicGroovyVersion
+          value: v2
+        - name: JenkinsJobPipelineName
+          value: job-pipeline-v2
+
+jobs:
+  test-job-parent-1:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+  test-reusable-job:
+    strategy:
+        matrix:
+            variants: ${{ inputs.variants }}
+            targets: ${{ inputs.targets }}
+    uses: <reusable-source>
+    with:
+        variant: ${{ matrix.variants }}
+        target: ${{ matrix.targets }}
+    needs: test-job-parent-1
+    name: test-reusable-job_${{ matrix.variants.name }}_${{ matrix.targets }}
+  test-job-parent-2:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+    needs: test-reusable-job
+
+```
+
+#### Reusable Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-external-id
+        required: false
+        type: string
+      
+defaults:
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-job:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Inputs:
+
+```json
+{
+	"source": "<parent-workflow-source>",
+	"values": {
+		"minimumMemory": 10,
+		"workspaceSizeInGB": 10,
+		"externalId": "test-reusable-with-matrix",
+		"labels": [
+			{
+				"name": "UserName",
+				"value": "qswatworkflowsvc",
+				"is-resource-label": false
+			},
+			{
+				"name": "Purpose",
+				"value": "Test-Coral-asevana"
+			}
+		],
+		"variants": [
+			{
+				"name": "variant1"
+			},
+			{
+				"name": "variant2"
+			}
+		],
+		"targets": [
+			"target1",
+			"target2"
+		]
+	}
+}
+```
+
+#### Graph:
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![graph](../../../images/reusable-workflows-inline-with-strategy.png)
+
+</div>
+
+### 4. Reusable Workflow with Strategy and Resource Not Defined (Serial Ordering)
+
+#### Parent Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        type: number
+      minimumMemory:
+        type: number
+      externalId:
+        required: false
+        type: string
+      labels:
+        description: 'List of labels input as a string'
+        type: string
+        required: false
+      targets:
+        type: string
+        required: true
+      variants:
+        type: string
+        required: true
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+    overrides:
+      applicationSettings:
+        - name: JenkinsJobPipelineDynamicGroovyVersion
+          value: v2
+        - name: JenkinsJobPipelineName
+          value: job-pipeline-v2
+
+jobs:
+  test-job-parent-1:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+  test-reusable-job:
+    strategy:
+        matrix:
+            variants: ${{ inputs.variants }}
+            targets: ${{ inputs.targets }}
+    uses: <reusable-source>
+    with:
+        variant: ${{ matrix.variants }}
+        target: ${{ matrix.targets }}
+    needs: test-job-parent-1
+    name: test-reusable-job_${{ matrix.variants.name }}_${{ matrix.targets }}
+    coral.actions/async: true
+    coral.actions/disable-parallel: true
+  test-job-parent-2:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+    needs: test-reusable-job
+```
+
+#### Reusable Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-external-id
+        required: false
+        type: string
+      
+defaults:
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  test-job:
+    runs-on: null
+    container:
+      coral.actions/container: 
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/baas/base-ubuntu:latest
+            name: build-container
+            entry-point: ["/bin/bash", "-c"]
+            init: false
+            essential: true
+            primary: true
+    steps:
+      - run: echo 'python [setup command here]'
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Inputs:
+
+```json
+{
+	"source": "<parent-workflow-source>",
+	"values": {
+		"minimumMemory": 10,
+		"workspaceSizeInGB": 10,
+		"externalId": "test-reusable-with-matrix",
+		"labels": [
+			{
+				"name": "UserName",
+				"value": "qswatworkflowsvc",
+				"is-resource-label": false
+			},
+			{
+				"name": "Purpose",
+				"value": "Test-Coral-asevana"
+			}
+		],
+		"variants": [
+			{
+				"name": "variant1"
+			},
+			{
+				"name": "variant2"
+			}
+		],
+		"targets": [
+			"target1",
+			"target2"
+		]
+	}
+}
+```
+
+#### Graph:
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![graph](../../../images/reusable-workflows-inline-with-strategy-serial.png)
+
+</div>

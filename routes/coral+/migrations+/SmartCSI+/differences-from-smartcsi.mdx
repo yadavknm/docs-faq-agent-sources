@@ -1,0 +1,30 @@
+---
+title: Differences from SmartCSI
+---
+
+# {frontmatter.title}
+
+While Coral aims to replicate the behavior of the legacy SmartCSI system,
+there are a handful of differences you should be aware of when migrating.
+
+- There is no UI for configuring devcomplete, submission, or notification
+    behavior. Instead, these are configured through YAML files in the
+    [CSI configuration repo](./workflow-configuration/devcomplete-revisions-notifications).
+- Logs are no longer stored on a filer.
+    To view or download the logs for a build,
+    you will need to go to the corresponding
+    [workflow run](./workflow-run-details) in Coral.
+- The legacy SmartCSI system polled ARIS for build-configuration updates
+    and queued a reference-upgrade request in PW.
+    Coral can instead perform
+    [automatic reference/build updates](./auto-update)
+    after an approved build.
+- Coral can automatically update the workflow-level sources and triggers
+    from the PCM composition when the composition of an image changes.
+    However, components present in ARIS but not PCM are not added automatically.
+    You can
+    [add those sources yourself](./workflow-configuration/sources-and-triggers),
+    but be aware that a later composition update can remove manually added
+    sources that are not present in PCM.
+- If additional clients are introduced for an image in Aris,
+    Coral will not automatically add child workflows for them.

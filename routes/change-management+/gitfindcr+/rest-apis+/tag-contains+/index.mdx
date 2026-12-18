@@ -1,0 +1,39 @@
+---
+title: Tag Contains API
+id: tag-contains
+---
+
+# {frontmatter.title}
+
+- **Summary**
+  - Provides a list of AU tags that contain a given commit in their history.
+  - Utilized in the Gerrit "included in" UI only.
+- **Status**
+  - Live in production.
+
+## Examples
+
+```bash
+tag_contains_api='https://git-findcr.qualcomm.com/api/rest/gitTagContains'
+cat > /tmp/body.json << EOJ
+{
+    "server": "review-android.quicinc.com",
+    "project": "platform/vendor/qcom-proprietary/release",
+    "sha": "8548331ff6b14644970e4507aaa7123eafee8c61",
+    "au_tag_only": true
+}
+EOJ
+
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $tag_contains_api
+```
+
+```json
+[
+  "AU_LINUX_ANDROID_ICS_CHOCOLATE.04.00.03.05.048",
+  "AU_LINUX_ANDROID_ICS_CHOCOLATE.04.00.03.05.049",
+  "AU_LINUX_ANDROID_ICS_CHOCOLATE.04.00.03.05.050",
+  "AU_LINUX_ANDROID_ICS_CHOCOLATE.04.00.03.05.051",
+  "...",
+  "AU_LINUX_GECKO_ICS_CHOCOLATE_TEST.01.00.00.05.043"
+]
+```

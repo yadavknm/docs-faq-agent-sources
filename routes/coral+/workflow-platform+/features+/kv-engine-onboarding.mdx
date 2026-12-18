@@ -1,0 +1,226 @@
+---
+title: KV Engine Onboarding
+---
+
+# {frontmatter.title}
+
+This guide is for QSWAT engineers who need to provision a new Vault KV v2 engine for an organization. When users in an organization interact with Coral secrets for the first time, they will see a warning alert indicating that their organization is missing a Vault KV engine. A Jira ticket is then filed on the Coral OPS board, and an engineer follows this procedure to provision the engine.
+
+## Prerequisites
+
+Before you can provision a KV engine, ensure you have the following:
+
+1. **Vault RW AppRole credentials** — You need the `role_id` and `secret_id` for the read-write AppRole on the Coral Vault namespace. These are set as environment variables (`TF_VAR_vault_role_id` and `TF_VAR_vault_secret_id`) when running Terraform.
+
+2. **Write access to the `coral-vault-configurations` repository** — You will be creating a branch, pushing changes, and opening a PR.
+
+3. **Access to Drekar LVNP cluster** — The Terraform state is stored in a PostgreSQL database. You need access to the Drekar LVNP cluster to retrieve the `privileged-user-password` from the `dbaas-postgresql-coral-vault-tfstate` secret, which is used to construct the PostgreSQL connection string for the Terraform backend.
+
+> [!NOTE]
+> For detailed environment setup, Terraform commands, and project structure, refer to the [coral-vault-configurations repository README](https://github.qualcomm.com/CoreBSP/coral-vault-configurations).
+
+## Ticket Requirements
+
+When a provisioning request comes in on the Coral OPS Jira board, verify the ticket contains all required information before starting work.
+
+**Expected ticket title**: "Request To Provision Vault KV Engine For Organization (Name)"
+
+**Required fields**:
+
+| Field | Description |
+|-------|-------------|
+| Org Name | The human-readable name of the organization in Coral |
+| Org ID | The organization's UUID (e.g., `76ce2e34-f9f6-4832-9f65-2bdcbb19b1d2`) |
+| Admin secrets access list | The RBAC group name whose members should have admin access to the organization's secrets in Vault (e.g., `access.sw.qswat.coral.team-name`) |
+
+> [!WARNING]
+> Nested access lists are not supported in Vault. The admin secrets access list must be a flat group containing only users and service accounts directly. If the ticket contains a nested access list, send it back to the requester with guidance to provide a flat group.
+
+**If the ticket is incomplete**, respond to the requester specifying which fields are missing and what information they need to provide.
+
+## Environments
+
+Provisioning is done per environment. Tickets are typically scoped to a single environment.
+
+| Environment | Tier | Vault Address |
+|-------------|------|---------------|
+| Dev | np (non-production) | `https://vault-dev.qsms-dev.qualcomm.com:8200` |
+| Stg | np (non-production) | `https://vault-stage.qsms-stage.qualcomm.com:8200` |
+| Prd | prd (production) | `https://vault-prod.qsms.qualcomm.com:8200` |
+
+> [!NOTE]
+> For Terraform init/plan/apply commands and backend configuration per environment, refer to the [coral-vault-configurations repository README](https://github.qualcomm.com/CoreBSP/coral-vault-configurations).
+
+## Provisioning Workflow
+
+Follow these steps to provision a new KV engine for an organization:
+
+### 1. Validate the Ticket
+
+Confirm the ticket contains all required fields: org name, org ID, and admin secrets access list. See [Ticket Requirements](#ticket-requirements) above.
+
+### 2. Look Up the Azure AD Object ID
+
+The ticket provides the RBAC group name (admin secrets access list), but Terraform requires the Azure AD Object ID. You are responsible for looking this up:
+
+1. Navigate to [Azure Entra ID](https://entra.microsoft.com/)
+2. Search for the RBAC group name provided in the ticket
+3. Copy the **Object ID** for the matching group
+
+### 3. Clone the Repository and Create a Branch
+
+```bash
+git clone https://github.qualcomm.com/CoreBSP/coral-vault-configurations.git
+cd coral-vault-configurations
+git checkout -b provision-<org-name>-<environment>
+```
+
+### 4. Add the Organization to the Environment Config
+
+Edit the appropriate environment tfvars file (e.g., `environments/dev.tfvars`) and add the organization to the `organizations` list:
+
+```hcl
+organizations = [
+  # ... existing organizations ...
+  {
+    org_id          = "<org-uuid>"                    # Organization UUID from ticket
+    org_name        = "<org-name>"                    # Human-readable org name from ticket (optional)
+    azure_role_name = "<admin-secrets-access-list>"   # RBAC group name from ticket
+    azure_object_id = "<object-id>"                   # Looked up from Azure Entra ID
+  },
+]
+```
+
+### 5. Validate the Configuration
+
+```bash
+terraform validate
+```
+
+Ensure there are no errors before proceeding.
+
+### 6. Create a PR
+
+Push your branch and create a pull request. The PR requires approval before merging.
+
+```bash
+git add environments/<env>.tfvars
+git commit -m "Add KV engine for organization <org-name>"
+git push origin provision-<org-name>-<environment>
+```
+
+### 7. Merge and Apply
+
+After PR approval, merge to main and apply from the main branch:
+
+```bash
+git checkout main
+git pull
+```
+
+Then run `terraform init`, `terraform plan`, and `terraform apply` for the target environment. Refer to the [coral-vault-configurations repository README](https://github.qualcomm.com/CoreBSP/coral-vault-configurations) for the exact commands.
+
+### 8. Verify in Coral UI
+
+See [Verification](#verification) below.
+
+### 9. Notify and Close the Ticket
+
+Once verified, notify the requester that provisioning is complete and close the Jira ticket.
+
+## What Gets Provisioned
+
+When Terraform applies the organization configuration, the following four resources are created:
+
+| Resource | Description |
+|----------|-------------|
+| **KV v2 Secrets Engine** | A dedicated secrets engine mounted at the organization's UUID path within the Vault `coral` namespace. The engine description uses `org_name` if provided, otherwise falls back to the org UUID. |
+| **Readwrite Policy** | A scoped policy (`{org-uuid}-rw`) granting create, read, update, delete, and list capabilities on the organization's KV engine path |
+| **External Identity Group** | A Vault identity group linked to the Azure AD role via OIDC, enabling user authentication for Vault UI access |
+| **OIDC Group Alias** | A mapping between the Vault identity group and the Azure AD group, allowing Azure AD members to authenticate to Vault |
+
+> [!NOTE]
+> Organizations sharing the same Azure AD role (Object ID) will share a single identity group with all their policies aggregated.
+
+> [!NOTE]
+> **Deprovisioning or Updating an Organization**
+>
+> To deprovision or update an organization's KV engine configuration, modify or remove the organization entry in the appropriate environment's tfvars file and follow the same PR, merge, apply workflow. Refer to the [coral-vault-configurations repository README](https://github.qualcomm.com/CoreBSP/coral-vault-configurations) for details on managing existing resources.
+
+## Verification
+
+After Terraform apply completes successfully, verify the provisioning:
+
+1. **Coral UI alert disappears** — Navigate to the organization in the Coral UI. The "Organization is Missing Vault KV Engine" warning alert should no longer be displayed.
+
+2. **Vault redirect link is functional** — The organization should now have a link to redirect to the Vault UI. Click it and confirm it loads the organization's KV engine.
+
+3. **Requester access** — The requester (or a member of the admin secrets access list group) should be able to navigate to the Vault UI and manage secrets for their organization.
+
+## Troubleshooting
+
+### Duplicate Organization Request
+
+**Problem**: A ticket requests provisioning for an organization that already has a KV engine.
+
+**Solution**: Check if the organization already exists in the environment's tfvars file. If so, close the ticket with a note that the KV engine is already provisioned.
+
+---
+
+### Terraform Authentication Error
+
+**Problem**: `terraform plan` or `terraform apply` fails with a Vault authentication error.
+
+**Solution**: Verify your RW AppRole credentials are correctly set:
+
+```bash
+echo $TF_VAR_vault_role_id
+echo $TF_VAR_vault_secret_id
+```
+
+Ensure the values are correct and not expired. Re-export them if needed.
+
+---
+
+### PostgreSQL Backend Connection Error
+
+**Problem**: `terraform init` fails with a connection error to the PostgreSQL backend.
+
+**Solution**: Verify you have access to the Drekar LVNP cluster and can retrieve the `privileged-user-password` from the `dbaas-postgresql-coral-vault-tfstate` secret. Ensure your `PG_CONN_STR` or backend config connection string is correct.
+
+---
+
+### Azure AD Group Not Found in Entra ID
+
+**Problem**: The RBAC group name provided in the ticket does not return any results in Azure Entra ID.
+
+**Solution**: Double-check the exact group name with the requester. Group names are case-sensitive and must match exactly. Verify the group exists and has not been renamed or deleted.
+
+---
+
+### Nested Access List in Ticket
+
+**Problem**: The admin secrets access list in the ticket is a nested group (contains other groups as members rather than users/service accounts directly).
+
+**Solution**: Send the ticket back to the requester with guidance that nested access lists are not supported in Vault. They must provide a flat group containing only users and service accounts directly.
+
+---
+
+### Coral UI Alert Persists After Provisioning
+
+**Problem**: After Terraform apply succeeds, the "Organization is Missing Vault KV Engine" alert still appears in the Coral UI.
+
+**Solution**: Verify the following resources were created correctly:
+1. The KV v2 engine is mounted at the correct org UUID path in Vault
+2. The OIDC group alias is correctly configured and points to the right Azure AD Object ID
+3. The identity group has the organization's readwrite policy attached
+
+If all resources look correct, the Coral application may need time to detect the new KV engine. Refresh the page or wait a few minutes.
+
+---
+
+### Terraform State Drift
+
+**Problem**: Terraform reports unexpected changes or wants to recreate resources that already exist in Vault (e.g., from manual provisioning).
+
+**Solution**: Import the existing resources into Terraform state before applying. Refer to the "Importing Existing Resources" section of the [coral-vault-configurations repository README](https://github.qualcomm.com/CoreBSP/coral-vault-configurations) for import commands.

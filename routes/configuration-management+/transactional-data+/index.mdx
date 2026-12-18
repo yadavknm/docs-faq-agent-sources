@@ -1,0 +1,73 @@
+---
+title: Transactional Data
+---
+
+# {frontmatter.title}
+
+Transactional data is the dynamic layer built on top of PCM taxonomy (Components, Images, Products). It can be produced by various systems (e.g., CI, Build, or Integration systems) and consumed by another.
+
+## Component Revision
+
+Immutable snapshot of a Component at a point in time, represented by a component label. Typically created during PW promotions, ARIS submissions, or source code commits.
+
+Attributes:
+
+- Component Revision Name/Label (e.g., auto.gearvm.0.0-00003)
+- Component Identity: BaseName + Version (from PCM)
+- VCS Metadata (server/type/branch)
+- Provenance (promotion/build IDs, upstream CLs)
+- Lifecycle state (e.g., Candidate → Submitted → Integrated → Released)
+
+## Image Revision
+
+A specific image composition at a point in time (i.e., the specific set of integrated Component Revisions).
+
+States:
+
+- Defined: label captured as a candidate
+- Submitted: validated/ready for CI
+- InIntegration: integration build running
+- Integrated: successful integration
+- Rejected: integration/test failure (can be resubmitted)
+- Resubmitted: user resubmits a previously rejected request
+
+## Composition Associations (Component ↔ Image)
+
+The mapping of Components to a Software Image (who is “in scope” for integration). It's governed in PCM and consumed by ARIS.
+
+## How taxonomy ties it all together
+
+- Area/Subsystem ownership lists govern who can change compositions, submit revisions, and receive notifications.
+- Naming rules (Component BaseName + Version; Image TYPE_ABBREV.SUBTYPE_ABBREV.Version) make labels and compositions resolvable across systems.
+- Integration flags (e.g., image “Integration System” set to ARIS; “Is Managed”) drive whether ARIS can create/accept submissions.
+
+## Simple example (end-to-end)
+
+Goal: Integrate a new component revision into an image and verify the outcome.
+
+1. PW Promotion is executed and emits a Component Label
+   - Example label: auto.gearvm.0.0-00003 (maps to Component auto.gearvm.0.0)
+   - Result: a new Component Revision exists and can be referenced downstream using its label.
+2. ARIS Submission and Integration
+   - In ARIS, create a “Submit Component Revision” request targeting the Image (e.g., EXAMPLE.OS.1.0).
+   - Typical state transitions: Defined → Submitted → InIntegration → Integrated (or Rejected → Resubmitted).
+   - On success, the Image gets a new Image Revision composed of specific component revisions (including auto.gearvm.0.0-00003).
+3. ODS mirrors the results
+   - You can inspect:
+     - Component details for the revision
+     - The Image's composition lineage to confirm the component is in scope and/or integrated
+
+### Example: fetch component metadata for a revision (ODS)
+
+```sql
+-- Given a list of component revisions, return component details
+select
+  c.Name         as ComponentName,
+  c.BaseName     as BaseName,
+  c.Version      as Version,
+  c.IsActive     as IsActive
+from [masterdata].[Components] c
+join [componentservices].[ComponentRevisions] r
+  on r.ComponentId = c.ComponentId
+where r.ComponentRevisionName in ('auto.gearvm.0.0-00003');
+```

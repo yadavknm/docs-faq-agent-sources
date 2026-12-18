@@ -1,0 +1,1423 @@
+---
+title: External APIs
+---
+
+# {frontmatter.title}
+
+Coral provides REST and GraphQL APIs for programmatic access to workflow management, execution monitoring, and data retrieval. All APIs are secured with OAuth 2.0 authentication.
+
+---
+
+## Overview
+
+The Coral External APIs enable you to:
+
+- **Create and update workflows** programmatically
+- **Query workflow runs and requests** using GraphQL
+- **Trigger workflow evaluations** via REST endpoints
+- **Monitor execution status** and retrieve results
+- **Retrieve job logs** for workflow runs with outcome and job name filtering
+
+### API Endpoints
+
+| Type | Endpoint | Description |
+|------|----------|-------------|
+| **OAuth** | `https://apigw-op.qualcomm.com/ent/oauth/v1/accesstoken?grant_type=client_credentials` | Obtain access tokens |
+| **REST API** | `https://apigw-op.qualcomm.com/qswat/coral/api/external/v1` | Workflow and Workflow Run management endpoints |
+| **GraphQL API** | `https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/graphql` | Query workflows, runs, and requests |
+
+### Interactive API Documentation
+
+For a complete interactive API reference with the ability to try out endpoints directly:
+
+**[View Interactive Swagger Documentation →](https://qswat.qualcomm.com/coral/api/external/docs)**
+
+The Swagger UI provides:
+- Complete endpoint specifications
+- Request/response schemas
+- Try it out functionality
+- Example requests and responses
+
+---
+
+## Authentication
+
+All API requests must include a valid OAuth 2.0 access token. Coral uses the **Client Credentials** grant type.
+
+### Prerequisites
+
+Before you can use the Coral External APIs, you must obtain and register OAuth credentials:
+
+#### Step 1: Obtain Client Credentials from Apigee Team
+
+Contact the **Apigee Team** to request:
+
+1. **Client ID** - Unique identifier for your application
+2. **Client Secret** - Secret key for your application
+
+#### Step 2: Register with QSWAT Team
+
+After obtaining your Client ID and Secret, send an email to **coralhelp@qti.qualcomm.com** with:
+
+- Your Client ID
+- Application name and description
+- Service Account to be used for Authorization
+- Organization name
+
+The QSWAT team will register your application and confirm when you can start making API calls.
+
+> **Security Note**: Store your client credentials securely. Never commit them to version control or expose them in client-side code.
+
+### Obtaining an Access Token
+
+#### Using cURL
+
+```bash
+curl -X POST 'https://apigw-op.qualcomm.com/ent/oauth/v1/accesstoken?grant_type=client_credentials' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -u 'YOUR_CLIENT_ID:YOUR_CLIENT_SECRET'
+```
+
+**Response:**
+
+```json
+{
+  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}
+```
+
+#### Using Python
+
+```python
+import requests
+from requests.auth import HTTPBasicAuth
+
+# Your credentials
+client_id = "YOUR_CLIENT_ID"
+client_secret = "YOUR_CLIENT_SECRET"
+
+# Request access token
+token_url = "https://apigw-op.qualcomm.com/ent/oauth/v1/accesstoken?grant_type=client_credentials"
+
+response = requests.post(
+    token_url,
+    auth=HTTPBasicAuth(client_id, client_secret),
+    headers={"Content-Type": "application/x-www-form-urlencoded"}
+)
+
+token_data = response.json()
+access_token = token_data["access_token"]
+
+print(f"Access Token: {access_token}")
+print(f"Expires in: {token_data['expires_in']} seconds")
+```
+
+#### Using JavaScript (Node.js)
+
+```javascript
+const axios = require('axios');
+
+const clientId = 'YOUR_CLIENT_ID';
+const clientSecret = 'YOUR_CLIENT_SECRET';
+
+const tokenUrl = 'https://apigw-op.qualcomm.com/ent/oauth/v1/accesstoken?grant_type=client_credentials';
+
+// Create basic auth header
+const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+
+axios.post(tokenUrl, null, {
+  headers: {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'Authorization': `Basic ${auth}`
+  }
+})
+.then(response => {
+  const accessToken = response.data.access_token;
+  console.log('Access Token:', accessToken);
+  console.log('Expires in:', response.data.expires_in, 'seconds');
+})
+.catch(error => {
+  console.error('Error obtaining token:', error.response.data);
+});
+```
+
+### Using the Access Token
+
+Include the access token in the `Authorization` header of all API requests:
+
+```
+Authorization: Bearer YOUR_ACCESS_TOKEN
+```
+
+### Token Expiration
+
+Access tokens expire after a specified time (typically 3600 seconds / 1 hour). Your application should:
+
+1. Store the `expires_in` value from the token response
+2. Request a new token before the current one expires
+3. Handle `401 Unauthorized` responses by obtaining a new token
+
+---
+
+## REST API
+
+The REST API provides endpoints for workflow management and execution.
+
+### Base URL
+
+```
+https://apigw-op.qualcomm.com/qswat/coral/api/external/v1
+```
+
+### Common Headers
+
+All REST API requests should include:
+
+| Header | Required | Description |
+|--------|----------|-------------|
+| `Authorization` | **Yes** | Bearer token: `Bearer YOUR_ACCESS_TOKEN` |
+| `Content-Type` | **Yes** | `application/json` |
+| `Application-Source` | No | Unique identifier for your client application |
+| `Correlation-Id` | No | UUID for correlating requests across services |
+
+---
+
+## Creating a Workflow
+
+Create a new workflow with source specifications, triggers, and workflow configuration.
+
+### Endpoint
+
+```
+POST /v1/{orgName}/workflows
+```
+
+### Path Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `orgName` | string | **Yes** | Organization name |
+
+### Request Body
+
+The request body follows the workflow specification schema. See the complete example below.
+
+### Example: Create a Workflow
+
+This example creates a workflow that monitors a GitHub repository and runs Axiom tests when changes are detected.
+
+```bash
+curl -X POST 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/your-org/workflows' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Application-Source: my-automation-script' \
+  -d '{
+    "name": "meta-qcom-extensive-test",
+    "owners": [
+        {
+            "uid": "user1",
+            "isQgroup": false
+        },
+        {
+            "uid": "team-group",
+            "isQgroup": true
+        }
+    ],
+    "watchers": [
+        {
+            "uid": "watchers-group",
+            "isQgroup": true
+        }
+    ],
+    "description": "Automated testing workflow for meta-qcom",
+    "aggregateBuilds": true,
+    "sourceSpecification": {
+        "specificationName": "GitHub Source Spec",
+        "sources": [
+            {
+                "name": "github-source-main",
+                "ref": "master",
+                "serverUrl": "https://github.com",
+                "workspacePath": "/tmp",
+                "canonicalServerName": "GitHub.com QC OSS",
+                "repository": "qualcomm-linux/meta-qcom",
+                "type": "GitHub",
+                "postSyncChanges": [],
+                "crmBuild": null
+            }
+        ],
+        "patches": []
+    },
+    "triggerSpecification": {
+        "triggers": [
+            {
+                "source": "github-source-main",
+                "type": "ChangeUpdate",
+                "isActive": true,
+                "attributes": [
+                    {
+                        "rules": [
+                            {
+                                "type": "HasCompletedChecks",
+                                "properties": {
+                                    "names": [
+                                        "build-pr / build_successful"
+                                    ]
+                                }
+                            }
+                        ],
+                        "actions": [
+                            {
+                                "type": "QueueEvaluationRequest",
+                                "properties": {
+                                    "syncStrategy": "checkout",
+                                    "buildMode": null,
+                                    "destinationWorkflow": null,
+                                    "destinationWorkflowId": null,
+                                    "inputs": null
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "workflowSpecification": {
+        "ref": "qcom-eng-qswat/qli-workflow-templates/common/axiom-tests-fanout.yaml@PROD",
+        "name": "meta-qcom-extensive-test",
+        "isActive": true,
+        "inputValues": {
+            "workspace.size-gb": 50,
+            "workspace.sliding-expiration-in-minutes": 60,
+            "postAxiomResults.enabled": true,
+            "postJiraFailures.enabled": true,
+            "jira_project": "QLIPFTRACK"
+        },
+        "sourceSpecification": null,
+        "workflows": null
+    },
+    "postActionSpecification": {
+        "postActions": [
+            {
+                "type": "CheckRun",
+                "source": "github-source-main",
+                "isActive": true,
+                "attributes": [
+                    {
+                        "rules": [],
+                        "actions": [
+                            {
+                                "type": "CheckRun",
+                                "properties": {
+                                    "name": "meta-qcom-extensive-test-result",
+                                    "outputs": ""
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "settings": {
+        "user": {
+            "max_workspace_count": 4
+        }
+    }
+}'
+```
+
+### Python Example
+
+```python
+import requests
+
+api_base = "https://apigw-op.qualcomm.com/qswat/coral/api/external/v1"
+org_name = "yourorg"
+access_token = "YOUR_ACCESS_TOKEN"
+
+headers = {
+    "Authorization": f"Bearer {access_token}",
+    "Content-Type": "application/json",
+    "Application-Source": "my-automation-script"
+}
+
+workflow_data = {
+    "name": "meta-qcom-extensive-test",
+    "owners": [
+        {"uid": "user1", "isQgroup": False}
+    ],
+    "description": "Automated testing workflow",
+    "sourceSpecification": {
+        "specificationName": "GitHub Source Spec",
+        "sources": [
+            {
+                "name": "github-source-main",
+                "ref": "master",
+                "serverUrl": "https://github.com",
+                "repository": "qualcomm-linux/meta-qcom",
+                "type": "GitHub",
+                "workspacePath": "/tmp",
+                "canonicalServerName": "GitHub.com QC OSS"
+            }
+        ]
+    },
+    "workflowSpecification": {
+        "ref": "qcom-eng-qswat/qli-workflow-templates/common/axiom-tests-fanout.yaml@PROD",
+        "name": "meta-qcom-extensive-test",
+        "isActive": True,
+        "inputValues": {
+            "workspace.size-gb": 50
+        }
+    }
+}
+
+response = requests.post(
+    f"{api_base}/{org_name}/workflows",
+    headers=headers,
+    json=workflow_data
+)
+
+if response.status_code == 200:
+    result = response.json()
+    print(f"Workflow created successfully: {result}")
+else:
+    print(f"Error: {response.status_code}")
+    print(response.json())
+```
+
+### Response
+
+**Success (200 OK):**
+
+```json
+{
+  "id": 12345,
+  "name": "meta-qcom-extensive-test",
+  "message": "Workflow created successfully"
+}
+```
+
+**Error (422 Unprocessable Entity):**
+
+```json
+{
+  "detail": [
+    {
+      "loc": ["body", "name"],
+      "msg": "field required",
+      "type": "value_error.missing"
+    }
+  ]
+}
+```
+
+---
+
+## Updating a Workflow
+
+Update an existing workflow's configuration, sources, or triggers.
+
+### Endpoint
+
+```
+PUT /v1/{orgName}/workflows/{workflowName}
+```
+
+### Path Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `orgName` | string | **Yes** | Organization name |
+| `workflowName` | string | **Yes** | Name of the workflow to update |
+
+### Example
+
+```bash
+curl -X PUT 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/your-org/workflows/meta-qcom-extensive-test' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "meta-qcom-extensive-test",
+    "description": "Updated description",
+    "workflowSpecification": {
+        "ref": "qcom-eng-qswat/qli-workflow-templates/common/axiom-tests-fanout.yaml@PROD",
+        "name": "meta-qcom-extensive-test",
+        "isActive": true,
+        "inputValues": {
+            "workspace.size-gb": 100,
+            "workspace.sliding-expiration-in-minutes": 120
+        }
+    }
+}'
+```
+
+---
+
+## Queuing an Evaluation Request
+
+Trigger a workflow evaluation request programmatically.
+
+### Endpoint
+
+```
+POST /v1/{orgName}/workflows/{workflowName}/requests
+```
+
+### Path Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `orgName` | string | **Yes** | Organization name |
+| `workflowName` | string | **Yes** | Name of the workflow to trigger |
+
+### Request Body Example
+
+```json
+{
+  "requestReason": "Manual trigger via API",
+  "inputs": {
+    "custom-param": "value"
+  }
+}
+```
+
+### Example
+
+```bash
+curl -X POST 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/your-org/workflows/meta-qcom-extensive-test/requests' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "requestReason": "Triggered by CI pipeline",
+    "inputs": {
+      "test.branch": "main",
+      "test.product": "QCM6490.LE.1.0"
+    }
+}'
+```
+
+---
+
+## Getting Job Logs for a Workflow Run
+
+Retrieve log URLs for all jobs in a workflow run that match specified outcome filters. The endpoint traverses the full job hierarchy — including reusable and dynamic sub-workflows — and returns a grouped result per workflow run.
+
+### Endpoint
+
+```
+GET /v1/workflowRuns/{workflowRunId}/jobs/logs
+```
+
+### Path Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `workflowRunId` | string | **Yes** | Unique identifier (GUID) of the workflow run |
+
+### Query Parameters
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `outcome` | string (repeatable) | No | `Failed` | Filter jobs by outcome. Accepted values: `Failed`, `Succeeded`, `Pending`, `Skipped`. Repeat the parameter to filter by multiple outcomes. |
+| `jobNames` | string (repeatable) | No | all jobs | Filter by specific job name(s) (leaf jobs only). Repeat the parameter to specify multiple names. |
+
+### Response
+
+**Success (200 OK):**
+
+Returns a `workflowRunLogs` array. Each entry represents a workflow run (top-level or a reusable sub-workflow) that contained matching jobs.
+
+```json
+{
+  "workflowRunLogs": [
+    {
+      "workflowRunId": "abc123",
+      "path": "",
+      "jobs": [
+        {
+          "jobName": "build-job",
+          "outcome": "Failed",
+          "url": "https://logs.example.com/abc123/build-job",
+          "logStatus": "available"
+        }
+      ]
+    },
+    {
+      "workflowRunId": "def456",
+      "path": "reusable-parent-job",
+      "jobs": [
+        {
+          "jobName": "test-job",
+          "outcome": "Failed",
+          "url": "https://logs.example.com/def456/test-job",
+          "logStatus": "available"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Response Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `workflowRunLogs` | array | List of workflow runs that had matching jobs |
+| `workflowRunLogs[].workflowRunId` | string | The workflow run ID (top-level or sub-workflow) |
+| `workflowRunLogs[].path` | string | Slash-separated path of parent job names that lead to this sub-workflow. Empty string for top-level jobs. |
+| `workflowRunLogs[].jobs` | array | Jobs within this workflow run that matched the outcome filter |
+| `workflowRunLogs[].jobs[].jobName` | string | Job identifier |
+| `workflowRunLogs[].jobs[].outcome` | string | Job outcome: `Failed`, `Succeeded`, `Pending`, or `Skipped` |
+| `workflowRunLogs[].jobs[].url` | string | Direct URL to the job log |
+| `workflowRunLogs[].jobs[].logStatus` | string \| null | Log availability status returned by the template service |
+
+**Error Responses:**
+
+| Status | Code | Description |
+|--------|------|-------------|
+| `404 Not Found` | `WORKFLOW_RUN_NOT_FOUND` | The `workflowRunId` does not exist |
+| `422 Unprocessable Entity` | — | One or more `outcome` values are invalid |
+| `502 Bad Gateway` | `UPSTREAM_SERVICE_ERROR` | The template service returned an unexpected error |
+
+```json
+{
+  "error": "Invalid outcome value(s): \"Unknown\". Must be one of: Succeeded, Pending, Failed, Skipped."
+}
+```
+
+### Example: Get Failed Job Logs (Default)
+
+```bash
+curl -X GET 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/workflowRuns/abc123/jobs/logs' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+### Example: Get Logs for Multiple Outcomes
+
+```bash
+curl -X GET 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/workflowRuns/abc123/jobs/logs?outcome=Failed&outcome=Skipped' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+### Example: Filter by Specific Job Names
+
+```bash
+curl -X GET 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/workflowRuns/abc123/jobs/logs?jobNames=build-job&jobNames=test-job' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+### Python Example
+
+```python
+import requests
+
+api_base = "https://apigw-op.qualcomm.com/qswat/coral/api/external/v1"
+access_token = "YOUR_ACCESS_TOKEN"
+workflow_run_id = "abc123"
+
+headers = {
+    "Authorization": f"Bearer {access_token}",
+    "Content-Type": "application/json"
+}
+
+# Get failed and skipped job logs
+response = requests.get(
+    f"{api_base}/workflowRuns/{workflow_run_id}/jobs/logs",
+    headers=headers,
+    params=[("outcome", "Failed"), ("outcome", "Skipped")]
+)
+
+if response.status_code == 200:
+    data = response.json()
+    for run in data["workflowRunLogs"]:
+        path_label = f" (via {run['path']})" if run['path'] else ""
+        print(f"Workflow run: {run['workflowRunId']}{path_label}")
+        for job in run["jobs"]:
+            print(f"  [{job['outcome']}] {job['jobName']}: {job['url']}")
+else:
+    print(f"Error {response.status_code}: {response.json()}")
+```
+
+### Behavior Notes
+
+- The endpoint **recursively traverses reusable sub-workflows**. If a top-level job is of type `reusableWorkflowJob`, its child jobs are fetched and filtered. The `path` field in the response shows the chain of parent job names.
+- **Dynamic reusable workflow jobs** (`dynamicReusableWorkflowJob`) are also expanded — each dynamic sub-job is treated as its own reusable workflow.
+- **Gated jobs** that succeeded are skipped when `Succeeded` is not in the requested `outcome` filter.
+- Log URL fetches run **in parallel** after job traversal completes. If a single job's log fetch fails, it is skipped (with an error logged) and does not affect the rest of the results.
+- An empty `workflowRunLogs` array means no jobs matched the given filters.
+
+---
+
+## GraphQL API
+
+The GraphQL API provides flexible querying capabilities for workflows, runs, and requests.
+
+### Endpoint
+
+```
+POST https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/graphql
+```
+
+### Schema Overview
+
+The GraphQL schema includes the following main types:
+
+- **Workflow** - Workflow definitions with configurations, owners, and sources
+- **WorkflowRun** - Execution attempts with status, timing, and results
+- **Request** - Evaluation requests with queuing and processing status
+- **WorkflowRunJob** - Individual jobs within a workflow run
+- **WorkflowRunJobStep** - Steps within a job
+
+For the complete schema definition, see the [GraphQL Schema Reference](#graphql-schema-reference) section below.
+
+### GraphQL Request Format
+
+All GraphQL requests use HTTP POST with this structure:
+
+```bash
+curl -X POST 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/graphql' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "query": "YOUR_GRAPHQL_QUERY",
+    "variables": {
+      "var1": "value1"
+    }
+  }'
+```
+
+---
+
+## GraphQL Examples
+
+### Example 1: Get Workflow by Name
+
+Retrieve a workflow's basic information and configuration.
+
+**Query:**
+
+```graphql
+query GetWorkflow($name: String!) {
+  workflow(name: $name) {
+    id
+    name
+    description
+    organizationId
+    createdAt
+    updatedAt
+    maxWorkspaceCount
+    owners {
+      name
+      type
+    }
+    contributors {
+      name
+      type
+    }
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "name": "meta-qcom-extensive-test"
+}
+```
+
+**cURL Example:**
+
+```bash
+curl -X POST 'https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/graphql' \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "query": "query GetWorkflow($name: String!) { workflow(name: $name) { id name description organizationId createdAt updatedAt owners { name type } } }",
+    "variables": {
+      "name": "meta-qcom-extensive-test"
+    }
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "workflow": {
+      "id": 12345,
+      "name": "meta-qcom-extensive-test",
+      "description": "Automated testing workflow for meta-qcom",
+      "organizationId": "org-123",
+      "createdAt": "2026-01-15T10:30:00Z",
+      "updatedAt": "2026-05-01T14:20:00Z",
+      "owners": [
+        {
+          "name": "user1",
+          "type": "user"
+        },
+        {
+          "name": "team-group",
+          "type": "group"
+        }
+      ]
+    }
+  }
+}
+```
+
+---
+
+### Example 2: List Workflow Runs
+
+Query workflow runs with filtering by status.
+
+**Query:**
+
+```graphql
+query GetWorkflowRuns($workflowName: String!, $status: WorkflowRunStatus, $first: Int) {
+  workflowRuns(workflowName: $workflowName, status: $status, first: $first) {
+    runs {
+      uuid
+      status
+      outcome
+      startedAt
+      completedAt
+      workflow {
+        name
+      }
+    }
+    totalCount
+    hasMore
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "workflowName": "meta-qcom-extensive-test",
+  "status": "Completed",
+  "first": 10
+}
+```
+
+**Python Example:**
+
+```python
+import requests
+
+graphql_endpoint = "https://apigw-op.qualcomm.com/qswat/coral/api/external/v1/graphql"
+access_token = "YOUR_ACCESS_TOKEN"
+
+query = """
+query GetWorkflowRuns($workflowName: String!, $status: WorkflowRunStatus, $first: Int) {
+  workflowRuns(workflowName: $workflowName, status: $status, first: $first) {
+    runs {
+      uuid
+      status
+      outcome
+      startedAt
+      completedAt
+    }
+    totalCount
+    hasMore
+  }
+}
+"""
+
+variables = {
+    "workflowName": "meta-qcom-extensive-test",
+    "status": "Completed",
+    "first": 10
+}
+
+response = requests.post(
+    graphql_endpoint,
+    headers={
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json"
+    },
+    json={
+        "query": query,
+        "variables": variables
+    }
+)
+
+data = response.json()
+runs = data["data"]["workflowRuns"]["runs"]
+
+for run in runs:
+    print(f"Run {run['uuid']}: {run['status']} - {run['outcome']}")
+```
+
+---
+
+### Example 3: Get Workflow Run Details with Jobs
+
+Retrieve detailed information about a specific workflow run, including all jobs and steps.
+
+**Query:**
+
+```graphql
+query GetWorkflowRunDetails($uuid: ID!) {
+  workflowRun(uuid: $uuid) {
+    uuid
+    status
+    outcome
+    startedAt
+    completedAt
+    inputs
+    outputs
+    logUrl
+    workflow {
+      name
+      organizationId
+    }
+    jobs {
+      id
+      name
+      status
+      outcome
+      startedAt
+      completedAt
+      logUrl
+      resourceName
+      steps {
+        id
+        name
+        status
+        outcome
+        startedAt
+        completedAt
+        logUrl
+        downloadUrl
+      }
+    }
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "uuid": "123e4567-e89b-12d3-a456-426614174000"
+}
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "workflowRun": {
+      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+      "status": "Completed",
+      "outcome": "Succeeded",
+      "startedAt": "2026-05-04T10:00:00Z",
+      "completedAt": "2026-05-04T10:45:00Z",
+      "inputs": {
+        "workspace.size-gb": 50,
+        "test.product": "QCM6490.LE.1.0"
+      },
+      "outputs": {
+        "test_results": "passed",
+        "artifacts_url": "https://..."
+      },
+      "logUrl": "https://coral.example.com/logs/...",
+      "workflow": {
+        "name": "meta-qcom-extensive-test",
+        "organizationId": "org-123"
+      },
+      "jobs": [
+        {
+          "id": 1,
+          "name": "QCM6490",
+          "status": "Completed",
+          "outcome": "Succeeded",
+          "startedAt": "2026-05-04T10:05:00Z",
+          "completedAt": "2026-05-04T10:40:00Z",
+          "logUrl": "https://coral.example.com/logs/job-1",
+          "resourceName": "build-node-01",
+          "steps": [
+            {
+              "id": 1,
+              "name": "Checkout",
+              "status": "Completed",
+              "outcome": "Succeeded",
+              "startedAt": "2026-05-04T10:05:00Z",
+              "completedAt": "2026-05-04T10:06:00Z",
+              "logUrl": "https://coral.example.com/logs/step-1",
+              "downloadUrl": null
+            },
+            {
+              "id": 2,
+              "name": "Build",
+              "status": "Completed",
+              "outcome": "Succeeded",
+              "startedAt": "2026-05-04T10:06:00Z",
+              "completedAt": "2026-05-04T10:35:00Z",
+              "logUrl": "https://coral.example.com/logs/step-2",
+              "downloadUrl": "https://artifacts.example.com/..."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+---
+
+### Example 4: Query Requests with Filters
+
+Get evaluation requests for a workflow with status filtering.
+
+**Query:**
+
+```graphql
+query GetRequests($workflowName: String!, $status: RequestStatus, $first: Int) {
+  requests(workflowName: $workflowName, status: $status, first: $first) {
+    requests {
+      id
+      requestor
+      requestedMode
+      status
+      priority
+      requestReason
+      createdAt
+      updatedAt
+      workflow {
+        name
+      }
+      workflowRuns {
+        workflowRunGuid
+      }
+    }
+    totalCount
+    hasMore
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "workflowName": "meta-qcom-extensive-test",
+  "status": "Queued",
+  "first": 20
+}
+```
+
+---
+
+### Example 5: Get Workflow with Sources
+
+Query a workflow with all its source configurations (GitHub, Gerrit, Image sources).
+
+**Query:**
+
+```graphql
+query GetWorkflowWithSources($name: String!) {
+  workflow(name: $name) {
+    id
+    name
+    gitSources {
+      id
+      name
+      type
+      repository
+      serverUrl
+      ref
+      workspacePath
+      canonicalServerName
+    }
+    imageSources {
+      id
+      name
+      repository
+      imageRevision
+      manifestFile
+      manifestBranch
+    }
+    manifestSources {
+      id
+      name
+      repository
+      serverUrl
+      ref
+      manifestFile
+      workspacePath
+    }
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "name": "meta-qcom-extensive-test"
+}
+```
+
+---
+
+### Example 6: List Workflows with Pagination
+
+Retrieve a paginated list of workflows.
+
+**Query:**
+
+```graphql
+query ListWorkflows($first: Int, $offset: Int) {
+  workflows(first: $first, offset: $offset) {
+    workflows {
+      id
+      name
+      description
+      organizationId
+      createdAt
+      owners {
+        name
+        type
+      }
+    }
+    totalCount
+    hasMore
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "first": 20,
+  "offset": 0
+}
+```
+
+---
+
+## GraphQL Schema Reference
+
+### Scalars
+
+- **DateTime** - ISO 8601 DateTime string (e.g., `"2026-03-24T10:30:00Z"`)
+- **JSON** - JSON object or array
+- **BigInt** - Large integer as string (exceeds JavaScript Number.MAX_SAFE_INTEGER)
+
+### Enums
+
+#### WorkflowRunStatus
+
+- `Queued` - Workflow run is queued
+- `Submitted` - Workflow run has been submitted
+- `Launching` - Workflow run is launching
+- `Starting` - Initializing workflow run
+- `Running` - Currently executing
+- `Completing` - Workflow run is completing
+- `Completed` - Execution finished
+- `Aborting` - Workflow run is aborting
+- `Aborted` - Workflow run was aborted
+- `Skipped` - Workflow run was skipped
+- `Failed` - Workflow run failed
+- `LaunchFailed` - Failed to launch workflow run
+
+#### WorkflowRunOutcome
+
+- `Pending` - Outcome not yet determined
+- `Succeeded` - Completed successfully
+- `Failed` - Failed with errors
+- `Error` - Error occurred during execution
+- `Aborted` - Workflow run was aborted
+- `Skipped` - Workflow run was skipped
+
+#### RequestStatus
+
+- `Queued` - Request is waiting in queue
+- `Removed` - Request has been removed
+- `Processed` - Request has been fully processed
+- `Processing` - Request is currently being processed
+- `Locked` - Request is locked and cannot be modified
+
+#### JobStatus / StepStatus
+
+- `Completed` - Finished execution
+- `Running` - Currently executing
+- `Starting` - Initializing
+- `Skipped` - Was skipped
+- `Queued` - Waiting in queue
+- `Completing` - Finalizing
+- `Aborted` - Was aborted
+- `Submitted` - Has been submitted
+- `Failed` - Execution failed
+- `Aborting` - Being aborted (Job only)
+
+#### JobOutcome / StepOutcome
+
+- `Succeeded` - Completed successfully
+- `Pending` - Pending completion
+- `Failed` - Completed with failure
+- `Skipped` - Was skipped
+
+---
+
+## Error Handling
+
+### HTTP Status Codes
+
+| Code | Description |
+|------|-------------|
+| `200` | Success |
+| `201` | Created |
+| `400` | Bad Request - Invalid request format |
+| `401` | Unauthorized - Invalid or expired token |
+| `403` | Forbidden - Insufficient permissions |
+| `404` | Not Found - Resource doesn't exist |
+| `422` | Unprocessable Entity - Validation error |
+| `500` | Internal Server Error |
+
+### Common Error Response Format
+
+**REST API:**
+
+```json
+{
+  "detail": [
+    {
+      "loc": ["body", "field_name"],
+      "msg": "error message",
+      "type": "error_type"
+    }
+  ]
+}
+```
+
+**GraphQL API:**
+
+```json
+{
+  "errors": [
+    {
+      "message": "error message"
+    }
+  ]
+}
+```
+
+### Handling Token Expiration
+
+When your access token expires, you'll receive a `401 Unauthorized` response. Implement automatic token refresh:
+
+```python
+def make_api_request(url, headers, data=None):
+    response = requests.post(url, headers=headers, json=data)
+    
+    if response.status_code == 401:
+        # Token expired, get a new one
+        new_token = get_new_access_token()
+        headers["Authorization"] = f"Bearer {new_token}"
+        # Retry the request
+        response = requests.post(url, headers=headers, json=data)
+    
+    return response
+```
+
+## Best Practices
+
+### Security
+
+1. **Never expose credentials** in code, logs, or version control
+2. **Use environment variables** to store client ID and secret
+3. **Rotate tokens regularly** - implement automatic token refresh
+4. **Use HTTPS only** - all endpoints require secure connections
+5. **Validate SSL certificates** - don't disable certificate verification
+
+### Performance
+
+1. **Reuse access tokens** until they expire - don't request a new token for every API call
+2. **Use GraphQL for complex queries** - fetch exactly what you need in one request
+3. **Implement pagination** for large result sets
+4. **Cache responses** when data doesn't change frequently
+5. **Use correlation IDs** for debugging distributed requests
+
+### Error Handling
+
+1. **Implement retry logic** with exponential backoff
+2. **Log request/response details** for debugging
+3. **Handle all error scenarios** (network, timeout, auth, validation)
+4. **Validate input** before sending to the API
+5. **Monitor API health** - check the `/v1/health` endpoint
+
+---
+
+## Complete Code Examples
+
+### Python: Complete Workflow Management Client
+
+```python
+import requests
+from requests.auth import HTTPBasicAuth
+import json
+from typing import Optional, Dict, Any
+import time
+
+class CoralAPIClient:
+    def __init__(self, client_id: str, client_secret: str):
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.token_url = "https://apigw-op.qualcomm.com/ent/oauth/v1/accesstoken?grant_type=client_credentials"
+        self.api_base = "https://apigw-op.qualcomm.com/qswat/coral/api/external/v1"
+        self.graphql_endpoint = f"{self.api_base}/graphql"
+        self.access_token = None
+        self.token_expires_at = 0
+    
+    def get_access_token(self) -> str:
+        """Obtain or refresh access token"""
+        if self.access_token and time.time() < self.token_expires_at:
+            return self.access_token
+        
+        response = requests.post(
+            self.token_url,
+            auth=HTTPBasicAuth(self.client_id, self.client_secret),
+            headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        response.raise_for_status()
+        
+        token_data = response.json()
+        self.access_token = token_data["access_token"]
+        self.token_expires_at = time.time() + token_data["expires_in"] - 60  # Refresh 60s early
+        
+        return self.access_token
+    
+    def _headers(self, additional_headers: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        """Generate request headers with auth token"""
+        headers = {
+            "Authorization": f"Bearer {self.get_access_token()}",
+            "Content-Type": "application/json"
+        }
+        if additional_headers:
+            headers.update(additional_headers)
+        return headers
+    
+    def create_workflow(self, org_name: str, workflow_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create a new workflow"""
+        url = f"{self.api_base}/{org_name}/workflows"
+        response = requests.post(url, headers=self._headers(), json=workflow_data)
+        response.raise_for_status()
+        return response.json()
+    
+    def update_workflow(self, org_name: str, workflow_name: str, workflow_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Update an existing workflow"""
+        url = f"{self.api_base}/{org_name}/workflows/{workflow_name}"
+        response = requests.put(url, headers=self._headers(), json=workflow_data)
+        response.raise_for_status()
+        return response.json()
+    
+    def queue_request(self, org_name: str, workflow_name: str, request_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Queue an evaluation request"""
+        url = f"{self.api_base}/{org_name}/workflows/{workflow_name}/requests"
+        response = requests.post(url, headers=self._headers(), json=request_data)
+        response.raise_for_status()
+        return response.json()
+    
+    def graphql_query(self, query: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Execute a GraphQL query"""
+        payload = {"query": query}
+        if variables:
+            payload["variables"] = variables
+        
+        response = requests.post(self.graphql_endpoint, headers=self._headers(), json=payload)
+        response.raise_for_status()
+        
+        result = response.json()
+        if "errors" in result:
+            raise Exception(f"GraphQL errors: {result['errors']}")
+        
+        return result["data"]
+    
+    def get_workflow(self, name: str) -> Dict[str, Any]:
+        """Get workflow by name"""
+        query = """
+        query GetWorkflow($name: String!) {
+          workflow(name: $name) {
+            id
+            name
+            description
+            organizationId
+            createdAt
+            updatedAt
+            owners { name type }
+          }
+        }
+        """
+        return self.graphql_query(query, {"name": name})
+    
+    def get_workflow_runs(self, workflow_name: str, status: Optional[str] = None, limit: int = 20) -> Dict[str, Any]:
+        """Get workflow runs with optional status filter"""
+        query = """
+        query GetWorkflowRuns($workflowName: String!, $status: WorkflowRunStatus, $first: Int) {
+          workflowRuns(workflowName: $workflowName, status: $status, first: $first) {
+            runs {
+              uuid
+              status
+              outcome
+              startedAt
+              completedAt
+            }
+            totalCount
+            hasMore
+          }
+        }
+        """
+        variables = {"workflowName": workflow_name, "first": limit}
+        if status:
+            variables["status"] = status
+        
+        return self.graphql_query(query, variables)
+
+# Usage example
+if __name__ == "__main__":
+    client = CoralAPIClient(
+        client_id="YOUR_CLIENT_ID",
+        client_secret="YOUR_CLIENT_SECRET"
+    )
+    
+    # Get workflow details
+    workflow = client.get_workflow("meta-qcom-extensive-test")
+    print(f"Workflow: {workflow['workflow']['name']}")
+    
+    # Get recent runs
+    runs = client.get_workflow_runs("meta-qcom-extensive-test", status="Completed", limit=10)
+    print(f"Found {runs['workflowRuns']['totalCount']} completed runs")
+    
+    for run in runs['workflowRuns']['runs']:
+        print(f"  - {run['uuid']}: {run['outcome']}")
+```
+
+---
+
+## Additional Resources
+
+- **OpenAPI Specification**: Available in the Coral repository at `openapi.json`
+- **GraphQL Schema**: Interactive schema explorer available at the GraphQL endpoint
+- **Support**: Contact the QSWAT team at go/qswatdocs
+
+---
+
+## Need Help?
+
+- **Authentication issues?** → Verify your client credentials with your Coral administrator
+- **API errors?** → Check the error response details and ensure your request format matches the schema
+- **Questions?** → Refer to the OpenAPI specification or contact the QSWAT team

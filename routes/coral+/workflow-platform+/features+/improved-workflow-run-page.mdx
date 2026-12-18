@@ -1,0 +1,416 @@
+---
+title: Improved Workflow Run Page
+---
+
+import stepDefinitionVideo from "../../images/workflow-run-page/view-step-definition.mp4"
+import workflowTreeSummariesVideo from "../../images/workflow-run-page/workflow-tree-summaries.mp4"
+import workflowRunContextVideo from "../../images/workflow-run-page/workflow-run-context-dark.mp4"
+import workflowStepHostInformationVideo from "../../images/workflow-run-page/workflow-step-host-information-dark.mp4"
+import runtimeAnalyticsVideo from "../../images/workflow-run-page/runtime-analytics-dark.mp4"
+import resetVerifiedVideo from "../../images/workflow-run-page/reset-verified-dark.mp4"
+import phoneViewsVideo from "../../images/workflow-run-page/phone-views-dark.mp4"
+import enableNewRunPageGif from "../../images/workflow-run-page/enable-new-run-page.gif"
+import failuresOnlyViewGif from "../../images/workflow-run-page/failures-only-view.gif"
+import fullBuildModeByVariant from "../../images/workflow-run-page/full-build-mode-by-variant.png"
+import resetDependencyResolverButton from "../../images/workflow-run-page/reset-dependency-resolver-verified.png"
+import resetDependencyResolverMenu from "../../images/workflow-run-page/reset-dependency-resolver-verified-for-gerrit-changes.png"
+import stepLogPanelGif from "../../images/workflow-run-page/step-log-panel.gif"
+import logShareGif from "../../images/workflow-run-page/log-share.gif"
+import progressiveLogLoadingVideo from "../../images/workflow-run-page/progressive-log-loading.mp4"
+import runOutputPanelGif from "../../images/workflow-run-page/run-output-panel.gif"
+import runInputsPanelGif from "../../images/workflow-run-page/run-inputs-panel.gif"
+import graphDrillDownGif from "../../images/workflow-run-page/graph-drill-down.gif"
+import compileFailureTriageExample from "../../coral-ai+/images/triage-agent/example-10.mp4"
+
+# {frontmatter.title}
+
+The Improved Workflow Run Page is designed to give you comprehensive visibility into a workflow run, helping you understand failures and runtime bottlenecks faster. It keeps the investigation and the actions you need in context so you can move from a run's outcome to the work that needs attention without switching among separate pages.
+
+It provides a more focused way to triage failures, follow their impact, understand bottlenecks, and act on the results. A shared link preserves the view you are using.
+
+The page is opt-in during rollout. The current page remains available, and you can switch between the two at any time.
+
+## Enabling the New Page
+
+1. Open any workflow run.
+2. Set the **Try New UI** switch in the run header.
+
+The preference is stored in your browser. Every run you open afterwards uses the new page until you switch back with the **New UI** switch in the new page's header.
+
+<img
+  src={enableNewRunPageGif}
+  alt="Enable the New Workflow Run UI"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+The setting is per user and per browser. It does not modify the run, and it does not affect what other members of your organization see.
+
+## Page Layout
+
+| Tab | Contents |
+| --- | --- |
+| **Workflow Tree** | The full run hierarchy: jobs, steps, and dispatched sub-workflow runs |
+| **Workflow Graph** | The job dependency graph for one level of the run, with drill-down into sub-workflow runs |
+| **Requests** | The evaluation requests that triggered the run |
+| **Analytics** | A timeline of critical-path work, step time, and non-step time |
+
+All four tabs are available at all times. The active tab, the tree view mode, and any open side panel are recorded in the page URL, so a copied link reopens the same state.
+
+## Keyboard Shortcuts
+
+The New Workflow Run UI supports first-class keyboard navigation throughout the **Workflow Tree**, **Workflow Graph**, and step-log views. Type **`?`** in the UI to open the complete **Keyboard shortcuts** list; it highlights the shortcuts available for the view you are currently using. Press **Esc** to close the list.
+
+Shortcuts are ignored while you are typing in a text field, and an open log panel takes priority for its own keys.
+
+## Locating a Failure in the Workflow Tree
+
+The **Workflow Tree** is the default tab. Each run, job, and step can display the **Runner** the work executed on, its **Start time**, and its **Duration**. Each of these three columns can be hidden individually.
+
+### Fanout Outcome Chips
+
+A job that dispatched sub-workflow runs is summarized by outcome chips — for example, a `builds` job with 105 sub-runs reports `6` failed, `99` succeeded. Failures are reported as two separate chips because the two categories carry different meaning:
+
+- **Gating** sub-runs determine the outcome of their parent.
+- **Non-gating** sub-runs are dispatched as fire-and-forget and may fail without failing the parent.
+
+Each chip also acts as a filter. Select a chip to restrict the tree to that subset; hover a chip to see its count and category.
+
+### View Modes
+
+Three view modes are available above the tree, each with a keyboard shortcut:
+
+1. **Default** (Alt+1) — all nodes collapsed.
+2. **Expand Failures** (Alt+2) — expands only the paths that lead to a failure.
+3. **Show only Failures** (Alt+3) — hides everything except failed steps that gate their parent.
+
+**Show only Failures** is the most direct route to a root cause. In the run below, it reduces a 105-wide fanout to the two gating failures and, beneath each, the single step that failed, with that step's runner and duration in view.
+
+<img
+  src={failuresOnlyViewGif}
+  alt="Show only failures in the Workflow Tree"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+The tree can be filtered further by **runner**, by **step duration**, and by **sub-workflow name**, which is useful when a fanout is wide and the target of interest is already known.
+
+### Build Mode by Variant
+
+The run page displays **Full** build mode at the variant level when a full build is used. If no build mode is displayed for a variant, that variant is using incremental build mode.
+
+<img
+  src={fullBuildModeByVariant}
+  alt="Full build mode displayed beside variants using full builds"
+  width="1002"
+  loading="lazy"
+  decoding="async"
+/>
+
+## Workflow Run Triage
+
+For a failed run with a triage report, the Improved Workflow Run Page surfaces the report where it helps the investigation:
+
+- The failure summary provides the report's key finding and opens the full report in a docked panel.
+- Cause groupings identify the distinct reasons behind the failures and how many sub-runs each affects.
+- A sub-run can show its own verdict when it differs from the run-level conclusion.
+
+### Example: Compile failure in an exhaustive fan-out
+
+In this example, nineteen build leaves across two templates fail with the same `-Werror,-Wswitch` compiler error. One change under test prematurely ends a `switch` statement before its `default: break;`, leaving 212 enum values unhandled. Rather than reporting nineteen separate failures, triage groups them into one finding with a single root cause.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Triage report for a compile failure across an exhaustive fan-out"
+>
+  <source src={compileFailureTriageExample} type="video/mp4" />
+</video>
+
+For more examples and full triage guidance, see [Triage Agent example walkthroughs](/coral/coral-ai/triage-agent#example-walkthroughs).
+
+## Viewing Workflow Run Context
+
+You can inspect context without leaving the run page. In the **Workflow Tree**, select the root run's **…** actions menu, then select **View Context**. The equivalent job and step actions menus open context for their respective scopes.
+
+The docked panel identifies the scope it is reading and opens on the **User** context. Administrators can also select **System** context. Use the tree view to expand values, search the expanded content, and copy an individual value. Switch on **JSON** to view and copy the selected context as raw JSON.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Opening Workflow Run Context from the root run actions menu in dark mode"
+>
+  <source src={workflowRunContextVideo} type="video/mp4" />
+</video>
+
+## Runtime Analytics
+
+Open the **Analytics** tab to investigate where a workflow run spent its time. The timeline separates total runtime into **step time** and **non-step time**, then identifies the critical path across runs, jobs, steps, and structural waits.
+
+Use **Min duration** to reduce short-lived entries and the **Non-critical path** control to show or hide parallel work. The legend distinguishes critical-path steps, non-critical steps, structural spans, and non-step intervals so you can focus on the work that governed the run's completion time.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Dark-mode runtime analytics timeline scrolling through a workflow run"
+>
+  <source src={runtimeAnalyticsVideo} type="video/mp4" />
+</video>
+
+## Viewing Workflow Tree Summaries
+
+The **Summary** switch adds a Summary column to the **Workflow Tree**. It displays a workflow-provided summary beside each run, job, or step that has one, so useful execution details remain visible while you inspect the tree. Summaries are fetched only after you enable the switch, render inline Markdown, and the switch preference is saved in your browser.
+
+1. In the **Workflow Tree** toolbar, enable **Summary**.
+2. Read the summary beside the run, job, or step of interest. A fanout can therefore show an at-a-glance detail for every child run without opening each one.
+
+To publish a summary for the current workflow context, set `coral.workflow.user.displaySummary` with:
+
+```bash
+baas-context set coral.workflow.user.displaySummary "some summary"
+```
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Enabling Workflow Tree summaries and viewing a run-level workspace summary"
+>
+  <source src={workflowTreeSummariesVideo} type="video/mp4" />
+</video>
+
+## Viewing a Step Definition
+
+Use a step definition to inspect the execution configuration that applied to a completed or running step without leaving the workflow run. It is especially useful when investigating a failure: the panel keeps the tree in view while showing the exact command or action, conditions, and error-handling configuration for the selected step.
+
+1. In the **Workflow Tree**, hover over or focus the step, then select its **Step actions** menu.
+2. Select **View Step Definition**.
+3. Review the docked panel. It separates the enclosing job's run conditions from the step's own run condition, shows the **Continue on error** setting, and displays the step command or action in a read-only code editor.
+
+The same menu also provides **View Job Definition**. Job definitions show dependencies, job-level conditions, and the steps the job contains. When a container image is configured, the panel identifies its primary image and provides a copy control. The equivalent job and step Definition actions are also available from a job's status inspector in the **Workflow Graph**.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Viewing the definition for the conditionally_merge workflow step"
+>
+  <source src={stepDefinitionVideo} type="video/mp4" />
+</video>
+
+## Reading a Step Log
+
+Selecting a step opens its log in a panel docked to the right of the tree, leaving the hierarchy visible alongside it. The panel loads a bounded tail with true line numbers and reports the total line count — the log opens on its last 500 lines rather than loading in full — and highlights error lines with controls for moving between matches.
+
+<img
+  src={stepLogPanelGif}
+  alt="Step log side panel"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+The panel also supports the following:
+
+- **Download** of the complete log as a `.tar.gz` archive.
+- **Full screen** (`f`) for logs that require the entire window.
+- Live output for a step that is still running.
+
+### Progressively Loading Older Log Lines
+
+Large logs open with a bounded tail so you can begin investigating without waiting for the complete file. When you need earlier context, scroll to the top of the loaded section and select **Show _n_ more log lines**. Coral prepends an older section and indicates how many lines remain; repeat as needed.
+
+This provides a responsive way to inspect the part of a log that matters while **Download** remains available when you need the complete `.tar.gz` archive.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Scrolling to the top of a step log and progressively loading an older section"
+>
+  <source src={progressiveLogLoadingVideo} type="video/mp4" />
+</video>
+
+## Workflow Step Host Information
+
+When Coral knows the runner for a step, the **Runner** column in the **Workflow Tree** identifies the host alongside the run hierarchy, start time, and duration. Select a host name to view its machine details, including CPU, core count, RAM, hardware, operating system, IP address, and kernel. The step-log header also provides **Copy host** when you need the complete identifier rather than the shortened name shown in the tree.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Selecting a runner host to view CPU, RAM, and machine details"
+>
+  <source src={workflowStepHostInformationVideo} type="video/mp4" />
+</video>
+
+## Log Snippet Sharing
+
+The finding of a triage is often a handful of lines. Rather than describing where to look, or pasting log text into a ticket without its context, you can share a link that opens the log at the exact lines.
+
+1. Select the lines of interest in the log body. This is ordinary text selection, so dragging, shift-clicking, and shift-arrow selection all work.
+2. Two controls appear at the end of the selection: **Copy link to selection**, which states how many lines are covered, and **Copy selection**, which copies only the text.
+3. Choose **Copy link to selection**. The control confirms with `Link copied`, and the address bar is updated in place without adding a browser history entry.
+
+<img
+  src={logShareGif}
+  alt="Share a link to a range of log lines"
+  width="718"
+  height="600"
+  loading="lazy"
+  decoding="async"
+/>
+
+The copied link identifies the step and the range — for example `?log=<run-guid>__merge-check&logSel=331-337`. The numbers are absolute positions in the complete log rather than offsets into the loaded tail, so the link stays accurate for a recipient whose panel loads a different window of the file. A range taken from a sub-workflow run's step also carries the path to that run, so the link resolves to the correct step within a fanout.
+
+Opening the link reproduces that state: the run page opens the step's log, brings the range into view — placed in the upper third of the panel rather than against an edge — and highlights the lines. The recipient lands on the evidence with no navigation of their own.
+
+The line-number gutter is excluded from selection, so text copied from the panel contains the log content without the numbers. If the browser denies clipboard access, the control reports that the link is in the address bar, from which it can still be copied.
+
+## Viewing Run Inputs and Output
+
+Inputs and Output are properties of a **run** — the root run or any sub-workflow run in the hierarchy — and are therefore available on run rows, not on job or step rows. Both open in the same right-hand dock used by step logs, so the tree remains visible while you read.
+
+### Opening the Panels
+
+Each run row offers two routes:
+
+1. **Row markers.** Two icon buttons sit at the right of a run row. The **Output** marker is always visible on runs that have recorded output. The **Inputs** marker appears when you hover or focus the row — every run has inputs, so an always-visible icon on every row would add noise rather than information.
+2. **Row actions menu.** The kebab menu on each run row contains **View Output** and **View Inputs**. These entries are present on every run row and are the route to use when navigating by keyboard, or when a run's output has not yet been confirmed.
+
+The same run actions menu also provides **View in Classic UI** for the selected run.
+
+The dock holds one panel at a time. Selecting **Inputs** while **Output** is open replaces the panel rather than opening a second one.
+
+### Run Output
+
+Output is rendered as formatted Markdown. The panel provides:
+
+- **Download output (.md)** in the header, which saves the document as `<run-guid>_output.md`.
+- **Copy markdown** and **Download markdown** in the panel's kebab menu.
+
+In the run below, selecting the **Output** marker on the root run opens a published test-results table beside the tree, with the download control in the panel header.
+
+<img
+  src={runOutputPanelGif}
+  alt="View a run's output"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+A run with no recorded output reports `This run has no output recorded.` rather than presenting an empty panel.
+
+### Run Inputs
+
+Inputs are listed as read-only fields, each with its label and configured value. The panel provides:
+
+- A **Search inputs** box that filters the list as you type.
+- A copy button on each value that can be copied as text.
+- **Expand all** and **Collapse all** in the kebab menu for runs whose inputs are organized into groups. These entries appear only when a run has groups.
+
+Below, hovering the run row reveals the **Inputs** marker, and filtering on `workspace` reduces a long form to the two fields of interest.
+
+<img
+  src={runInputsPanelGif}
+  alt="View a run's inputs"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+### Shared Panel Behavior
+
+Both panels behave the same way as the step log panel:
+
+| Action | Behavior |
+| --- | --- |
+| Resize | Drag the panel's left edge. Widths are remembered per panel type. |
+| Full screen | Press `f`. |
+| Keyboard shortcuts | Press `?` for the list of shortcuts. |
+| Close | Press `Esc`, select the close button, or click outside the panel. |
+| Share | **Copy link to panel** in the kebab menu. |
+
+An open panel is recorded in the URL as `?output=<run-guid>` or `?inputs=<run-guid>`, so a copied link reopens the same run's panel for the recipient. Opening and closing a panel does not add browser history entries.
+
+Both panels are also available from the **Workflow Graph** tab and present the same content there.
+
+## Reset Dependency Resolver Verified
+
+The **Reset Dependency Resolver Verified** action is available on a failed workflow run when it includes a Gerrit change with an external dependency. Use it to clear the Dependency Resolver's Verified bit and allow dependency resolution to run again, for example after a `depends-on` relationship changes or is removed.
+
+To reset the selected Gerrit change, select it in the **Requests** tab and click **Reset Dependency Resolver Verified** next to **Reset Verified**.
+
+<img
+  src={resetDependencyResolverButton}
+  alt="Reset Dependency Resolver Verified button beside Reset Verified in the Requests tab"
+  width="2000"
+  loading="lazy"
+  decoding="async"
+/>
+
+You can also open the run's **More actions** menu and choose **Reset Dependency Resolver Verified for Gerrit Changes**.
+
+<img
+  src={resetDependencyResolverMenu}
+  alt="More actions menu option to reset Dependency Resolver Verified for Gerrit changes"
+  width="2000"
+  loading="lazy"
+  decoding="async"
+/>
+
+The Gerrit **Checks** tab also provides **RESET DEPENDENCY RESOLVER VERIFIED** next to **Reset Verified**. If the action is missing from Checks, see the [External Dependencies guide](/coral/continuous-integration/features/external-dependencies#how-do-i-reset-dependency-resolution-if-a-depends-on-relationship-changes-or-is-removed) for an API workaround.
+
+## Reset Verified for Gerrit Changes
+
+For runs triggered by Gerrit changes, the **Requests** tab provides a way to clear Coral's Verified bits and allow Gerrit Queuer to evaluate the selected changes again. This action changes Gerrit state, so Coral always asks for confirmation before sending the reset.
+
+1. In **Requests**, select one or more Gerrit changes with their checkboxes.
+2. Select **Reset Verified**. The control shows the number of selected changes and becomes available once at least one change is selected.
+3. Review the confirmation and submit it only when the selected changes should be re-evaluated.
+
+Alternatively, to reset every eligible Gerrit change on the run, open the run header's **More actions** menu and select **Reset Verified for all Gerrit Changes**. Confirming that action resets the Verified bits for all Gerrit changes associated with the run.
+
+The annotated walkthrough shows both entry points and stops before confirmation; no Reset Verified action is sent.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Annotated dark-mode walkthrough of selected-change Reset Verified and the alternate run-menu reset for all Gerrit changes"
+>
+  <source src={resetVerifiedVideo} type="video/mp4" />
+</video>
+
+For the Gerrit-side behavior and prerequisites, see [Gerrit Task Integration and Dependency Management](/coral/continuous-integration/features/gerrit-task-integration#reset-verified).
+
+## Navigating the Workflow Graph
+
+The **Workflow Graph** tab renders one level of the run as a job dependency graph, with each job's outcome and duration on its node. A job that dispatched sub-workflow runs carries a fanout count.
+
+Selecting such a job opens a picker over its sub-runs, ordered failures first, with a filter box and keyboard navigation for fanouts of a hundred or more sub-runs. Opening a sub-run drills the graph into it, and the drill trail above the graph returns you to the level above.
+
+<img
+  src={graphDrillDownGif}
+  alt="Drill into a fanout from the Workflow Graph"
+  width="1100"
+  height="688"
+  loading="lazy"
+  decoding="async"
+/>
+
+The graph can also hide skipped jobs, display start times, expand to full screen, and be exported.
+
+## Phone Views
+
+The Workflow Run Page renders cleanly at phone sizes and remains comfortable to use on a small screen. Its responsive layout keeps the experience clear, focused, and practical wherever you are.
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Phone walkthrough opening a step log from the Workflow Tree, closing it, and opening the Workflow Graph"
+>
+  <source src={phoneViewsVideo} type="video/mp4" />
+</video>

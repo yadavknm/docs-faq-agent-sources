@@ -1,0 +1,31 @@
+---
+title: Polaris
+---
+
+# {frontmatter.title}
+
+Polaris serves as the front-end configuration management system that users interface in order to view and update their Software Products and their constituent parts (Software Images and Software Components). This tool also hosts the workflow engines used for processing User Requests. Several self-service requests are available for users to update the data they own in PCM Taxonomy.
+
+Access Polaris at [go/polaris](https://go/polaris).
+
+![polaris-ui](images/polaris-ui.png)
+
+## Software Configuration Management
+
+As the user-facing application for the QCT Software Configuration Management System, Polaris provides the ability to identify all relevant software configuration items, and to control, track, and audit all changes to all identified software configuration items.
+
+The types of Software Configuration Items that are supported are the following:
+
+- **Software Product**: an aggregation of one or more Software Images.
+- **Software Image**: an aggregation of one or more Software Components.
+- **Software Component**: an aggregation of one or more source files.
+
+The identification scheme for the Software Configuration Items and Releases supports the following types of codebases for the items listed above:
+
+- **Mainline Branch**: Codebase for delivery and support of a planned feature set.
+- **Release Branch**: Codebase for support of a particular software item release.
+- **Custom Branch**: Codebase for support of a particular customer project.
+
+## Governance Process
+
+QSWAT [Taxonomy Data](../configuration-management/definitional-data) is controlled by PCM Admins. Users can request updates to their Components/Images/Products by submitting help requests to [go/pcmhelp](https://go/pcmhelp).

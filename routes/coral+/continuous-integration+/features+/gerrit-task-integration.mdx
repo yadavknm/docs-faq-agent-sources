@@ -1,0 +1,166 @@
+---
+title: Gerrit Task Integration and Dependency Management
+---
+
+# {frontmatter.title}
+
+## Overview
+
+The **Gerrit Task Schedule** feature enables automatic queuing of eligible Gerrit changes to Coral Workflows on a schedule. The eligibility of changes is evaluated using the [Gerrit Task Plugin](https://review-android.quicinc.com/plugins/task/Documentation/task.md). This feature works with the following source types:
+
+- **Gerrit sources** - Direct integration with Gerrit repositories
+- **SI sources with Gerrit manifest** - System Integration sources that use Gerrit manifests
+- **Manifest sources with Gerrit manifest** - Manifest-based sources that reference Gerrit repositories
+
+## Understanding Gerrit Tasks
+
+The Gerrit task plugin provides a mechanism to manage tasks which need to be performed on changes. Coral understands Gerrit Task configuration and can queue changes based on criteria defined by tech teams in Task configuration.
+
+### Common Tasks
+
+- Developer Verified +1 on the change
+- Code Review +1 on the change
+- No external dependencies
+- All dependency change tasks satisfied
+
+### Viewing Tasks
+
+1. Navigate to the "Tasks" tab on a Gerrit change
+2. Look for the task labeled "Coral" and task labeled with your workflow name under "Coral" task
+3. Check the current status of the task
+
+![view-task](../../images/task-config-support/task-ui.gif)
+
+## Prerequisites to Enable Gerrit Task Schedule
+
+To use the Gerrit Task Schedule feature:
+- Contact the Coral team to set up the Gerrit task configuration for your workflow
+
+## Enabling Task Schedule
+
+To enable a Gerrit task schedule:
+
+1. Add one of the supported source types to your workflow:
+   - Gerrit source
+   - SI source with Gerrit manifest
+   - Manifest source with Gerrit manifest
+2. Navigate to the **Triggers** tab in the workflow configuration
+3. Enable the **Gerrit Task Schedule**
+
+![enable-task-schedule](../../images/task-config-support/create-task-schedule.gif)
+
+## Key Behaviors
+
+When **Gerrit Task Schedule** is enabled on a Gerrit source:
+
+- **Source-level triggers cannot be enabled** - Task scheduling replaces standard triggers
+- Post-actions are automatically configured:
+  - **Verified +1** is set on successful evaluations
+  - **Verified -1** is set on failed evaluations
+
+> **Note:** After updating task schedule sources, allow up to **2 minutes** for changes to propagate and reflect in the Gerrit change task.
+
+## Queueing of Requests
+
+At the scheduled time, any open changes with a task status marked as "Ready" will be queued for evaluation. 
+
+**To check if a Gerrit change task is ready:**
+- View the task status for the task with the name matching your workflow name under the task with the name Coral
+
+![queue-change](../../images/task-config-support/queue-change-in-coral.gif)
+
+## Request Dependencies
+
+Requests are queued based on the dependencies defined between Gerrit changes. The system handles various dependency scenarios to ensure proper evaluation order.
+
+### Dependency Types
+
+"→" represents depends on in the below description
+
+#### Depends-On Dependencies
+
+| Scenario | Description | Behavior |
+|----------|-------------|----------|
+| **One-way dependency** | Change1 → Change2 | Two separate requests are queued. The request for Change1 depends on the request for Change2. |
+| **Interdependency** | Change1 → Change2 and Change2 → Change1 | One request is queued containing both Change1 and Change2. |
+| **Cyclic dependency** | Change1 → Change2 → Change3 → Change1 | One request is queued containing all three changes (Change1, Change2, and Change3). |
+| **Dependency on a change in a cycle** | Change1 → Change2 → Change3 → Change1 and Change4 → Change2 | Two requests are queued: <br />1. One for the cycle (Change1, Change2, Change3)<br />2. One for Change4 that depends on the cycle evaluation |
+
+#### Git Dependencies
+
+Git dependencies work similarly to Depends-On dependencies. For example, in a one-way Git dependency where Change1 depends on Change2, two requests are queued with Change1's request depending on Change2's request.
+
+View the dependencies between requests in the queued requests section and the workflow run page's assessed changes section.
+
+[View dependencies between requests]
+
+### Parallel Runs Configuration
+
+The "Parallel runs" setting in your Coral workflow affects how dependent requests are processed:
+
+- When set to **1** (default): Dependent requests will not be evaluated until their dependency requests succeed
+- When set to **more than 1**: Dependent requests can run in parallel with their dependency requests
+
+### Handling New Patchsets
+
+When a new patchset is uploaded:
+
+- **In cyclic dependency cases**: All changes in the cycle are automatically queued for evaluation again
+- **In linear dependency cases**: Only the change with the new patchset is queued for evaluation
+  - To evaluate dependency and dependent changes, you must reset the Verified bit set by Coral on the Gerrit change
+
+## Managing Dependent Requests
+
+### Automatic Removal of Dependent Requests
+
+The system automatically manages dependent requests in the following scenarios:
+
+- **When a dependency request fails**: All dependent requests in the queued state are automatically removed
+- **When a dependency request is manually removed**: All dependent requests are automatically removed
+
+[Automatic removal of dependent requests]
+
+## On-Demand Requests
+
+### Task Criteria for On-Demand Requests
+
+When **Gerrit Task Schedule** is enabled on a Gerrit source:
+
+- **Task criteria must be met** for a change on that source before creating an on-demand request
+- For Gerrit changes included in an on-demand request:
+  - The system always evaluates the **current patchset** of the change
+  - Task scheduling does **not apply to older patchsets**
+
+## Reset Verified
+
+The **Reset Verified** action allows you to reset the verified bits set by the accounts configured in your Coral workflow's post actions for a Gerrit source.
+
+**To reset verified bits:**
+
+1. Navigate to the **Checks** tab on the Gerrit change
+2. Locate the Coral check for your workflow — the reset verified action is available once the workflow run completes
+3. Click **Reset Verified** to clear the verified bits set by the configured post action accounts
+
+This is useful when you need to re-trigger a new request for the same patchset, such as when re-evaluating a change and its dependencies in a linear dependency chain.
+
+When viewing a run in the Improved Workflow Run Page, you can reset individual selected Gerrit changes from the **Requests** tab or reset all Gerrit changes from the run header menu. See [Reset Verified for Gerrit Changes](/coral/workflow-platform/features/improved-workflow-run-page#reset-verified-for-gerrit-changes).
+
+## Daisy Chaining Preflight and Lookahead Workflows
+
+You can configure preflight and lookahead workflows to run in sequence by customizing Gerrit source post actions and task configuration. This ensures the preflight workflow only runs after the lookahead workflow has successfully verified the change.
+
+### Setup Steps
+
+1. **Configure Post Actions** for lookahead and preflight workflows using the appropriate service accounts. See [Gerrit Source Post Actions](/coral/continuous-integration/features/gerrit-source-post-actions) for details.
+
+2. **Update Task Configuration** to gate the preflight workflow on the lookahead workflow verification. The preflight workflow will only queue changes after the lookahead workflow posts a successful verification.
+
+## Troubleshooting
+
+### Common Issues
+
+| Issue | Possible Solution |
+|-------|------------------|
+| Changes not being queued at scheduled time | Verify the task status is "Ready" in the Gerrit change Tasks tab |
+| Dependencies not being respected | Check the "Parallel runs" setting in your workflow configuration |
+| Changes with new patchset and its dependencies and dependents not being evaluated | For linear dependencies, you may need to reset the Verified bit on dependent changes |

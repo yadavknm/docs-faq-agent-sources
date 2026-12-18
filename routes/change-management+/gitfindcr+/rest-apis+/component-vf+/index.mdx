@@ -1,0 +1,28 @@
+---
+title: Component VF API
+id: component-vf
+---
+
+# {frontmatter.title}
+
+- **Summary**
+  - Generates a component VF file based on a given component versioned manifest for use by the Blacklisting system.
+  - Ignores projects configured as `noship-include-in-cvv` and projects from external servers while generating the VF file. Only projects with `remote` set to `quic`, `keystone`, `git-android`, or `qsa` are considered internal.
+  - Ignores projects configured as `thirdparty.readonly` while generating the VF file.
+
+## Examples
+
+> - The `rev` value must be a ref to a commit that contains a manifest file `component_versioned.xml`, and every `project.revision` in that file must be a commit-id SHA.
+> - The caller can use either `cgsn` or `host` to specify the Gerrit server. `cgsn` is preferred.
+
+```bash
+service_host=git-findcr.qualcomm.com
+service_port=443
+host=review-android.quicinc.com
+cgsn=ReviewAndroid
+mf_project=platform/manifest
+component_tag=perf.lnx.2.0-00023
+
+curl --insecure "https://$service_host:$service_port/api/rest/component_vf?cgsn=$cgsn&project=$mf_project&rev=$component_tag" > ./rest.out-cgsn
+curl --insecure "https://$service_host:$service_port/api/rest/component_vf?host=$host&project=$mf_project&rev=$component_tag" > ./rest.out-host
+```

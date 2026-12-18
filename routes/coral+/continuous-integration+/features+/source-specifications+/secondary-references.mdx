@@ -1,0 +1,90 @@
+---
+title: Secondary References
+---
+
+# {frontmatter.title}
+
+Secondary references are additional software images defined in a manifest file that can be included in your workspace. When adding a Software Image source in Coral, the system automatically identifies and displays these secondary references in a dedicated **Secondary Software Images** section.
+
+Refer to [Software Image Source](/coral/continuous-integration/features/source-specifications/software-image-source) documentation for information on how to add a software image.
+ 
+Here is an example of the secondary reference images section shown from the decomposition of QSWAT.VENDOR.1.0 Image:
+
+![software-image-configuration-section](../../../images/secondary-references/software-image-configuration-section.png)
+![secondary-software-images-section](../../../images/secondary-references/secondary-software-images-section.png)
+
+## Managing Secondary Software Images
+
+Each secondary reference image is displayed with its name and target, along with two main toggle switches: **Sync Source** and **Sync Binaries**.
+
+## Sync Source
+
+The **Sync Source** toggle controls whether the source code for a secondary reference image will be synced to your workspace. Here's how it works:
+
+- **Default State**: The Sync Source toggle will be enabled by default for each secondary software image unless default property is set to false for that image in the manifest file.
+
+- **Manual Control**: You can manually enable or disable this toggle for each secondary reference image, giving you fine-grained control over which secondary reference images are synced to your workspace.
+
+Configuring a secondary image source follows the same process as configuring a software image source. Refer to the [Software Image Source](/coral/continuous-integration/features/source-specifications/software-image-source) documentation for information on how to configure manifest file, manifest revision, and other settings.
+
+![sync-toggles](../../../images/secondary-references/sync-source-section.png)
+
+## Sync Binaries
+
+The **Sync Binaries** toggle controls whether binary artifacts for a secondary reference image will be synced to your workspace. Here's how it works:
+
+- **Default State**: The Sync Binaries toggle will be disabled by default for each secondary software image.
+
+- **Target Configuration**: Each target can have its own configuration:
+  - **Sync Binaries** checkbox that appears below the target name to control whether binaries for this specific target are synced
+  - **Workspace Bins Path** field to specify the destination path where artifacts will be copied to
+
+- **Toggle Relationship**:
+  - If you enable the main Sync Binaries toggle, all the target checkboxes will be automatically checked
+  - If you disable the main Sync Binaries toggle, all target checkboxes will be unchecked
+  - If the Sync Binaries toggle is disabled and you check any target checkbox, the main Sync Binaries toggle will be automatically enabled
+
+  ![sync-toggles](../../../images/secondary-references/sync-binaries-target-configuration-section.png)
+
+## Important Considerations for Secondary References
+
+### Template Selection
+
+Use the standard **Build Flow** template in the workflow creation step for both on-premises and cloud environments.
+
+For general information about workflow templates, refer to the [Workflow Creation](/coral/continuous-integration/getting-started/workflow-creation#configure-workflow-template) documentation.
+
+![template-selection](../../../images/secondary-references/template-selection.png)
+
+### Environment Requirements
+- **On-Premises and Cloud**: Secondary references are supported in both on-premises and cloud environments. Cloud builds use the S3-based binary sync mechanism described in [Cloud Binary Sync](#cloud-binary-sync) below.
+- **Docker Configuration**: For on-premises builds, the docker image should be used without a `-ro` instance. For cloud builds, use ECR container images.
+- **Workspace Size**: The suggested workspace size for working with secondary references is 750GB to accommodate all necessary files and artifacts.
+- **Compute Type**: For cloud builds, use the **ComputeOptimized** compute type.
+
+### Cloud Binary Sync
+
+For cloud builds, Coral automatically handles binary availability by uploading binaries from on-premises filers to S3 and downloading them into the cloud workspace before the build begins. No additional configuration is required beyond selecting the standard Build Flow template.
+
+When multiple workflows in an aggregated run share the same binary source, Coral coordinates uploads to avoid redundant transfers — only one run uploads while others wait for it to complete.
+
+- **Execute step**: When multiple runs share the same binary source, Coral designates one run at launch time to perform the upload. That run proceeds to upload the binaries to S3 while the others wait.
+
+![execute-flow](../../../images/secondary-references/execute-flow.png)
+
+- **Wait step**: Any other concurrent runs that share the same binary source wait for the uploading run to finish before proceeding with their build.
+
+![wait-flow](../../../images/secondary-references/wait-flow.png)
+
+If the binaries have already been uploaded by a previous run and have not expired, Coral skips the upload and reuses the existing S3 object.
+
+![s3-skip-upload](../../../images/secondary-references/s3-skip-upload.png)
+
+### Binary Sync Behavior
+
+The binaries/artifacts of secondary images will only be synced when **both** of the following conditions are met:
+
+- **Force Full Build Required**: You must select the **force full build** option when creating an Request.
+- **Binary Sync Enabled**: At least one secondary image must have binary syncing enabled (Sync Binaries toggle activated).
+
+**Note**: If you have deleted the copied artifact directory during your build process, you must select **full build** to ensure artifacts are properly synced. When artifacts are no longer present in your workspace, choosing incremental build will reuse the existing workspace without copying the required artifacts.

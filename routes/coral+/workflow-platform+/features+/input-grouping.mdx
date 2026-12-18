@@ -1,0 +1,41 @@
+---
+title: Group Workflow Inputs
+---
+
+# {frontmatter.title}
+
+Coral Workflow templates support **annotations** that allow you to group related inputs into logical sections. This feature improves usability by:
+
+- **Reducing clutter**: Instead of scrolling through a long list of inputs, related fields are clustered under shared annotations.
+- **Improving navigation**: Sections can be **collapsed or expanded**, so you can focus only on the inputs you’re actively working on.
+- **Enhancing clarity**: Logical grouping makes workflows easier to understand and maintain.
+
+
+## Adding groups to your template
+
+Add a `group` annotation in the `ui-annotations` section to organize your inputs. Following is an example of how to use annotations to group inputs. In this example, _Build Command_ and _Build Timeout_ are grouped under the _Build_ section. The `group` annotation is used to define which section each input belongs to. The `group` annotation is a string value that defines the name of the group. If no group is specified, the input will be placed in the default group.
+
+```yaml
+...
+build.command:
+  coral.actions/metadata:
+    ui-annotations:
+      type: "LongText"
+      group: "Build"
+      description: "Command to run"
+      label: "Build Command"
+  type: "string"
+
+build.timeout:
+  coral.actions/metadata:
+    ui-annotations:
+      type: "Number"
+      group: "Build"
+      defaultValue: 3600
+      description: "Build timeout in seconds"
+      label: "Build Timeout (in seconds)"
+  type: "number"
+  ...
+```
+
+![input-grouping](../../images/input-grouping.gif)

@@ -1,0 +1,167 @@
+---
+title: Organizations
+---
+
+# {frontmatter.title}
+
+Organizations provide team-level isolation and access control for **Workflows** and **Configurations**. Each organization maintains independent **Workflows**, **Configurations**, and permissions.
+
+## Overview
+
+Organizations logically group and manage **Workflows** and **Configurations**, enabling access control, discoverability, and governance across teams and domains.
+
+> **Note**: Organizations currently support **Workflows** and **Configurations**. Resources and Secrets will be supported in future releases.
+
+## Scope
+
+Organizations scope the following entities:
+
+- **Workflows** - All **Workflows** are owned by the organization. **Workflows** with identical names can exist across different organizations.
+- **Configurations** - Organization-level **Configurations** (via [Global Configuration Management](/coral/workflow-platform/features/context-service/global-configurations)) accessible only within the organization
+- **Access Control** - Permissions and memberships managed at the organization level
+
+Organizations operate independently without cross-organization interference.
+
+## Managing Organizations
+
+Access the [organization page](https://qswat.qualcomm.com/coral/organizations/) to manage organizations.
+
+![Organizations home screen](../../images/organization_home_screen.png)
+
+### Switch Organizations
+
+Switch between organizations from the side navigation to access different **Workflow** and **Configuration** sets. When switching:
+- **Workflow** list filters to the selected organization
+- Organization-specific **Configurations** become accessible
+- Access permissions enforce organization-level ACLs and workflow-level ownership
+
+To join an organization, click **"Join the access list"** on the organization tile to go to the list manager application to request to join the list, and await approval from an organization administrator.
+
+### Create Organization
+
+Organization creation is currently restricted to [Coral Admins](https://lists.qualcomm.com/ListManager?query=access.sw.qswat.coral.org.prd.create&field=default&match=sw). To request a new organization, send an email to [**coralhelp**](mailto:coralhelp@qualcomm.com?subject=Request%20New%20Organization:%20<orgname>&body=Organization%20Name:%20<org%20Name>%0ADescription:%20<description>%0A%0AManage%20Organization:%20<listname>%0ARead%20All:%20<listname>%0AWrite%20All:%20<listname>%0AQueue%20Request:%20<listname>) with:
+- Proposed organization name
+- Description with the purpose of the organization
+- Access Control Lists (ACLs) configuration for the organization
+
+![Create new organization](../../images/create_new_organization.png)
+
+During organization creation, the following Access Control Lists (ACLs) are configured:
+
+| Access List | Description | Example |
+|-------------|-------------|---------|
+| **Manage Organization** | Full administrative control of the organization settings and ACLs | `role.sw.coreplatform.admins` |
+| **Read All** | Read access to **Workflows** and **Configurations** (required baseline) | `role.sw.coreplatform.all` |
+| **Write All** | Modify **Workflows** and **Configurations**<br/>💡 *Workflow modification also requires ownership on individual Workflows* | `role.sw.coreplatform.integrators` |
+| **Queue Requests** | Queue **Workflow** execution requests<br/>💡 *Also requires Workflow Owner or Contributor role* | `role.sw.coreplatform.developers` |
+
+Assign groups to access lists to grant corresponding permissions to group members.
+
+## Workflows
+
+**Workflows** are organization-scoped:
+- Only **Workflows** from the selected organization appear in the **Workflow** list
+- New **Workflows** automatically associate with the active organization
+- **Workflows** cannot be shared across organizations
+- Identical **Workflow** names can exist in different organizations (separate namespaces)
+
+![Organizations scoped workflows list](../../images/organization_scoped_workflows_list.png)
+
+## Configurations
+
+Organization-level **Configurations** ([Global Configuration Management](/coral/workflow-platform/features/context-service/global-configurations)) are organization-scoped and:
+- Accessible only to **Workflows** within the same organization
+- Referenced via Context Service [vars context type](/coral/workflow-platform/features/context-service/context-types-and-usage#organization-variables-context) as `coral.vars.<config_name>`
+- Shared across all **Workflows** in the organization
+
+Example: An organization's "api-config" **Configuration** is accessible as `${{ coral.vars.api-config.timeout }}` in **Workflow** definitions and workflow inputs.
+
+See [Global Configuration Management](/coral/workflow-platform/features/context-service/global-configurations) for configuration management details.
+
+## Access Control
+
+### Access Lists
+
+| Access List | Capabilities | Example |
+|-------------|--------------|---------|
+| **Manage Organization** | Full administrative control of the organization settings and ACLs | `role.sw.coreplatform.admins` |
+| **Read All** | Read access to **Workflows** and **Configurations** (required for all **Workflow** interactions) | `role.sw.coreplatform.all` |
+| **Write All** | Create and modify **Workflows** and **Configurations**<br/>💡 *Workflow modification also requires ownership on individual Workflows* | `role.sw.coreplatform.integrators` |
+| **Queue Requests** | Queue **Workflow** execution requests<br/>💡 *Also requires Workflow Owner or Contributor role* | `role.sw.coreplatform.developers` |
+
+### Two-Level Permission Model
+
+Coral enforces permissions at both organization and **Workflow** levels.
+
+**Organization-Level Access Lists:**
+- **Read All** - Required for any **Workflow** interaction
+- **Write All** - Enables modify operations
+- **Queue Requests** - Allows queueing requests
+- **Manage Organization** - Administrative control
+
+**Workflow-Level Ownership:**
+To manage a specific **Workflow**, users must have organization's **Read All** access, organization's **Write All** access, and **Ownership** of the specific workflow.
+
+### Authorization & Enforcement
+
+Operations enforce ACLs at both levels:
+
+- **Read Operations**: Require **Read All** access
+- **Modify Operations**: Require **Write All** access AND **Workflow** ownership
+- **Queue Operations**: Require **Queue Requests** access AND (**Workflow** Owner OR Contributor)
+- Operations validate against user's group memberships
+- Unauthorized operations are rejected
+- Permissions enforce organization boundaries
+
+**Permission Matrix:**
+
+| Organization Access | Workflow Role | Read | Modify | Queue |
+|---------------------|---------------|------|--------|-------|
+| Read All | Not Owner/Contributor | ✅ | ❌ | ❌ |
+| Read All, Write All | Not Owner/Contributor | ✅ | ❌ | ❌ |
+| Read All, Write All | Owner | ✅ | ✅ | ❌ |
+| Read All, Queue Requests | Contributor | ✅ | ❌ | ✅ |
+| Read All, Write All, Queue Requests | Owner | ✅ | ✅ | ✅ |
+| Write All | Not Owner/Contributor | ❌ | ❌ | ❌ |
+
+**Key Requirements:**
+- Read All is mandatory for any **Workflow** interaction
+- Write All + **Workflow** Ownership are both required for modifications
+- Queue Requests + (**Workflow** Owner OR Contributor) are both required for queuing
+- Organization permissions and **Workflow** roles are not independent
+
+## Joining an Organization
+
+1. Navigate to the Organizations page
+2. Locate the target organization
+3. Click **"Join the access list"** to go to the list manager application to request to join the list
+4. Await approval from an organization administrator
+5. Access **Workflows** and **Configurations** upon approval
+
+## Creating a Shared Configuration
+
+1. Verify **Write All** access in your organization
+2. Navigate to [Global Configuration Management](/coral/workflow-platform/features/context-service/global-configurations)
+3. Click **Add**
+4. Enter a unique key (e.g., "build-config")
+5. Provide the value (plain text or JSON)
+6. Add a description
+7. Save
+
+Reference the configuration in **Workflows**: `${{ coral.vars.build-config.<field> }}`
+
+## Best Practices
+
+1. **Use descriptive organization names** - Clearly identify the team or project
+2. **Leverage organization-level Configurations** - Share values across **Workflows**
+3. **Follow least privilege** - Assign minimum required permissions
+4. **Understand Organization and Workflow level permissions** - Read All (Org) + Write All (Org) + **Workflow** ownership required for modifications
+5. **Assign Workflow owners carefully** - Write All alone is insufficient
+6. **Document Configurations** - Add descriptions for team clarity
+7. **Review access regularly** - Audit organization membership, access lists, and **Workflow** ownership
+8. **Align with team structure** - Organization structure should match team organization
+
+## Related Documentation
+
+- [Global Configurations](/coral/workflow-platform/features/context-service/global-configurations)
+- [Context Service](/coral/workflow-platform/features/context-service/)

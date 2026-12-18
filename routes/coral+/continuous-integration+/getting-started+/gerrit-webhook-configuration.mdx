@@ -1,0 +1,54 @@
+---
+title: Gerrit Webhook Configuration
+---
+
+# {frontmatter.title}
+
+To use Coral for Gerrit, you need to configure the [Webhooks](https://gerrit.googlesource.com/plugins/webhooks/+doc/master/src/main/resources/Documentation/config.md) gerrit plugin. This plugin has been installed on review-android.quicinc.com Gerrit instance.
+
+> **Note**: There are two ways to automatically queue Gerrit changes in Coral: webhook-based triggers (this page) and [Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration). Only one method should be used per workflow to avoid duplicate requests.
+
+## Configuration Steps
+
+1. Initialize a repository and fetch the `refs/meta/config` branch:
+
+```bash
+git init
+git fetch ssh://review-android.quicinc.com:29418/<project-name> refs/meta/config
+git checkout FETCH_HEAD
+```
+
+2. Create a file named `webhooks.config` with the following contents:
+
+```config
+[remote "CI VCS Webhook"]
+  url = https://qswat-api.qualcomm.com/ci/vcs/gerrit/api/v1/listener
+  event = patchset-created
+  event = comment-added
+  event = ref-updated
+  event = change-merged
+  event = change-restored
+```
+
+3. Commit and push the configuration:
+
+```bash
+git add webhooks.config
+git commit -m "Add Coral webhook configuration"
+git push ssh://review-android.quicinc.com:29418/<project-name> HEAD:refs/meta/config
+```
+
+The webhook configuration will be applied immediately after the push completes.
+
+## Webhook vs Task-Based Integration
+
+Coral supports two methods for automatically queuing Gerrit changes:
+
+1. **Webhook-based triggers** (this page) - Events are pushed from Gerrit to Coral in real-time when changes occur
+2. **[Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration)** - Coral polls Gerrit periodically using the Task Plugin to discover eligible changes
+
+**Important**: Only one method should be configured per workflow. Using both methods simultaneously will result in duplicate requests for the same changes.
+
+**Use Gerrit Task Integration if you need to honor change dependencies**: Webhook-based triggers evaluate each change independently. If your workflow needs to respect Git dependencies or _Depends-on_ relationships between Gerrit changes, use [Gerrit Task Integration](/coral/continuous-integration/features/gerrit-task-integration) instead.
+
+> **Note**: Gerrit Task Integration is used in official Component Integration workflows.

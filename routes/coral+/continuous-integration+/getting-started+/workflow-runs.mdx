@@ -1,0 +1,43 @@
+---
+title: Request and Workflow Runs
+---
+
+# {frontmatter.title}
+
+## Queue Requests
+
+A **Request** can be queued in one of the following ways:
+
+1. **Automatically via VCS triggers**  
+   Triggered by [events from version control systems](./workflow-creation#sources-triggers-and-post-actions) such as **GitHub** or **Gerrit**.
+
+2. **Automatically via scheduled jobs**  
+   Based on [predefined schedules](../workflow-platform/features/workflow-run-schedules) configured by users.
+
+3. **Manually via the _Create Request_ option**  
+   Initiated directly by a user through the Create Request UI.
+
+## Workflow Runs
+
+When a Request is queued, the dispatcher automatically triggers a workflow run if:
+
+- The workflow has not exceeded its configured concurrency limit, and
+- The workflow queue is not paused.
+
+The queue processes requests in FIFO (First-In, First-Out) order. If the concurrency limit is reached, the Request remains in the queue until a slot becomes available. If the workflow queue is paused, the Request will be triggered once the queue is resumed. 
+
+
+![workflow runs](../../images/workflow-run-transitions.gif)
+
+
+## VCS Integrations
+
+The workflow runs can also be access directly from GitHub or Gerrit.
+
+### GitHub
+In **GitHub**, these appear as **_Check Runs_** associated with the relevant pull request or commit.
+![github checks](../../images/build-results.gif)
+
+### Gerrit
+In **Gerrit**, the results are displayed as **_Checks_** associated with the change.
+![gerrit checks](../../images/gerrit-checks.png)

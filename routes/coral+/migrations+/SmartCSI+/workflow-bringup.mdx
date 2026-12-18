@@ -1,0 +1,51 @@
+---
+title: Automated Workflow Bring Up
+---
+
+# {frontmatter.title}
+
+Coral listens to Image Bring-up Completed events released by PCM,
+so when a CSI image is created,
+a corresponding workflow will be brought up in Coral.
+
+To determine if an image is CSI related and needs a workflow,
+Coral matches the name of the image against the following:
+
+- Does the image name begin with "CSM_MPSS." or "MPSS."?
+- Does the image name match against the regex
+    `\.c(?=$|[\d.])` or `\.r(?=$|[\d.])`?
+    - In more descriptive terms, does the image end with ".c" or ".r"
+        (signifying a custom or release image)
+        plus some extra digits?
+
+If both these criteria are met,
+then the image is determined to be eligible
+and a workflow is automatically created.
+If either criteria is not met, no workflow is created.
+
+Example matches:
+
+- CSM_MPSS.NI.2.0.1.rc2.19
+- MPSS.NI.2.0.1.c2.19
+- MPSS.NI.2.0.1.r2.19
+
+Example non matches:
+
+- CSM_MPSS_NI.2.0.1.r2.19
+    - Begins with "CSM\_MPSS\_", not "CSM_MPSS."
+- CSM_MPSS.NI.2.0.1.mpss
+    - Ends with ".mpss", not ".c" or ".r"
+
+The workflow will be created with one build workflow by default.
+If more builds are required,
+the workflow should be
+[configured](./workflow-configuration/workflow-template-inputs)
+to add them.
+{/* TODO: make a new page for adding new build workflows. */}
+
+After a workflow is created,
+a notification email is sent to the team and team lead
+containing a link to the workflow in Coral
+so that it can be configured as needed.
+
+![Bringup Email](images/bringup_email.png)

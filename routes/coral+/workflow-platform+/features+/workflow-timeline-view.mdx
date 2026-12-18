@@ -1,0 +1,95 @@
+---
+title: Workflow Timeline View
+---
+
+# {frontmatter.title}
+
+The **Workflow Timeline View** provides a detailed table displaying each step in a workflow graph execution, showing the time taken by each step in chronological order. This view enables you to analyze workflow performance, identify bottlenecks, and understand the execution flow of your workflows.
+
+## Overview
+
+When viewing a workflow run, the Timeline View can be enabled via toggle button on the graph that presents a comprehensive table with the following information for each graph step:
+
+- **Step Name and Status** - Each workflow graph step and its corresponding status
+- **Start Time** - When the step began running
+- **Duration** - The total time taken by the step to complete
+
+![preview-timeline-table](../../images/workflow-timeline-view/preview-timeline-table.png)
+
+
+This tabular format makes it easy to quickly scan through the workflow execution and identify which steps took the longest or encountered issues.
+
+## Interactive Selection
+
+The Timeline View provides bidirectional selection synchronization between the table and the workflow graph visualization:
+
+- **Selecting a table row** - When you click on a row in the timeline table, the corresponding node in the workflow graph is automatically highlighted and selected
+- **Selecting a graph node** - When you click on a node in the workflow graph visualization, the corresponding row in the timeline table is automatically highlighted and selected
+
+This interactive selection feature allows you to:
+- Quickly locate a specific step in the graph by selecting it in the table
+- View detailed timing information for a graph node by selecting it in the visualization
+- Seamlessly navigate between the tabular and visual representations of your workflow execution
+
+## Filtering by Status
+
+The Timeline View includes filtering capabilities that allow you to focus on specific types of steps based on their execution status.
+
+### Using Status Filters
+
+To filter the timeline view:
+
+1. Locate the status filter dropdown in the timeline table header
+2. Select one or more statuses you want to view
+3. The table automatically updates to show only steps matching the selected statuses
+4. Clear filters to return to the full view of all steps
+
+This filtering capability is particularly useful when:
+- Debugging failed workflows by focusing only on failed steps
+- Analyzing performance by viewing only completed (success) steps
+- Monitoring active workflows by filtering for running steps
+
+## Sorting Capabilities
+
+The Timeline View supports sorting the table by different columns, allowing you to analyze workflow execution from various perspectives.
+
+### Sort by Timestamp
+
+You can sort steps based on when they executed:
+
+- **Start Time (Ascending)** - Shows steps in the order they began, from earliest to latest
+- **Start Time (Descending)** - Shows steps in reverse chronological order
+
+Sorting by timestamp helps you:
+- Understand the execution sequence of your workflow
+- Track the progression of the workflow over time
+
+### Sort by Duration
+
+You can sort steps based on how long they took to complete:
+
+- **Duration (Ascending)** - Shows fastest steps first, slowest last
+- **Duration (Descending)** - Shows slowest steps first, fastest last
+
+Sorting by duration is valuable for:
+- **Performance optimization** - Quickly identify the slowest steps that may need optimization
+- **Resource planning** - Understand which steps consume the most time
+- **Bottleneck detection** - Find steps that are slowing down your overall workflow execution
+
+### Using Sort Controls
+
+To sort the timeline table:
+
+1. Click on the column header you want to sort by (e.g., "Start Time" or "Duration")
+2. A sort indicator (arrow icon) appears in the column header showing the current sort direction
+3. The table immediately reorders to reflect your sorting preference
+
+## Benefits
+
+The Workflow Timeline View provides several key benefits:
+
+1. **Performance Analysis** - Quickly identify which steps are taking the most time
+2. **Debugging Support** - Filter to failed steps to focus troubleshooting efforts
+3. **Execution Transparency** - See the complete execution flow and timing of your workflow
+4. **Optimization Insights** - Use duration sorting to prioritize which steps to optimize
+5. **Status Monitoring** - Track the current state of all workflow steps at a glance

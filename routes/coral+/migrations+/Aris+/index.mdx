@@ -1,0 +1,41 @@
+---
+title: "Aris: Workflow Migration to Coral"
+---
+
+# {frontmatter.title}
+
+## What's changing
+
+Aris Assessments currently running in Electric Commander (EC) are migrating to Coral, as part of our CI Unification efforts under the broader Software Transformation initiative, and upcoming Electric Commander deprecation.
+
+Workflow inspection and troubleshooting move from Electric Commander to Coral, with improved visibility, diagnostics, and execution insights.
+
+- **What:** Migration of Aris workflows from Electric Commander to Coral.
+- **Why:** Alignment with the broader CI Unification initiative, and
+    preparation for the upcoming Electric Commander deprecation.
+- **Impact:** Workflow monitoring, log access, and troubleshooting for
+    migrated Aris workflows move from Electric Commander to Coral.
+
+## Start here
+
+- [SI and SP Builds in Aris: Electric Commander vs. Coral](./differences-from-aris) —
+    every behavior change in one list, and everything that stays the same.
+- [Manifest as the Source of Truth](./manifest-source-of-truth) —
+    the `ImageManifest` and `ProductManifest` formats, field by field.
+- [Revisioning Changes](./revisioning-changes) —
+    where revision format moved, and the new `YYWWDDD.PP` format.
+
+## Image integrators
+
+- [SI Bringup](./image-integrators/si-bringup)
+- [SI Workflow Runs in Coral](./image-integrators/si-workflow-runs)
+
+## Product integrators
+
+- [SP-Client Bringup](./product-integrators/sp-bringup)
+- [SP Workflow Runs in Coral](./product-integrators/sp-workflow-runs)
+
+## Existing SI and SP-Client builds
+
+Migration handles existing SIs and SP-Clients automatically, with no action required from you.
+Aris converts each existing PLF and CSpec into the equivalent manifest — an `ImageManifest` for an SI, a `ProductManifest` for an SP-Client — and commits it to the location registered in PCM. The initial manifest is already in place by the time your SI or SP-Client moves to Coral.

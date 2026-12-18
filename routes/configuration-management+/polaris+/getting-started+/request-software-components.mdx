@@ -1,0 +1,414 @@
+---
+title: Request Software Components
+---
+
+# {frontmatter.title}
+
+## Overview
+
+This guide provides a high-level overview of the process for requesting new software components in PCM (Product Configuration Management) through Polaris. The steps outlined below are applicable across all version control systems (Perforce, Gerrit, Git/GitHub/GitLab).
+
+For version-control-specific details and edge cases, see the [Version Control System Specific Considerations](#version-control-system-specific-considerations) section.
+
+## Prerequisites
+
+- **Access**: Ensure you have proper permissions to access Polaris
+- **Information Gathering**: Before starting, gather the following information:
+  - Component Classification (Area/Subsystem)
+  - Source Type (Proprietary, Third Party, Open Source, Mixed)
+  - Branch Type (Mainline or Custom)
+  - Version Control System details (Server, Paths)
+  - Component Management Contacts (Lead, Integrator List)
+  - Target Software Images
+
+## High-Level Process Steps
+
+### 1. Access the Request System
+
+Navigate to Polaris and access the component request interface:
+
+- Click on the **Request** dropdown menu
+- Hover over **Components**
+- Select **Request New**
+
+![request-software-components](images/request-software-components.gif)
+
+**URLs**:
+
+- Production: https://pcmpolaris.qualcomm.com/Component/RequestNew
+- Quick link: go/NewComponent
+
+### 2. Initial Request Setup
+
+Choose your starting point:
+
+**Option A: Start from Scratch**
+
+- Select "No" when asked if you have existing components to clone from
+- Manually fill out all request details
+
+**Option B: Clone from Existing Component**
+
+- Select "Yes" when asked if you have existing components to clone from
+- Identify where the new component will be branching from:
+  - If Component:
+    - Select the predecessor component to branch from
+    - Modify inherited settings as needed
+  - If Software Image Build:
+    - Select the Approved or Software Image Build as a reference
+
+![component-request-new-wizard.png](images/component-request-new-wizard.png)
+
+#### 2.1. Select Branch Type
+
+Choose the appropriate branch type for your component:
+
+- **Mainline**: Primary development branch
+- **Custom**: Customized or customer-specific branch
+- **Release**: Release branch
+
+#### 2.2. Select Version Control System
+
+Choose the version control system where your source code resides:
+
+- Perforce
+- Gerrit
+- Git (GitHub/Gerrit/GitLab)
+
+#### 2.3. Select Base Name
+
+**Option A: Start from Scratch**
+
+- Provide the intended base name for the component
+  - See [Component Naming Convention](../configuration-management/definitional-data/component-naming-convention) section for detailed naming requirements
+
+**Option B: Clone from Existing Component**
+
+- Inherit the basename from the selected predecessor component
+
+#### 2.4. Configure Deploy Model Settings
+
+Deploy Model signals that the source code is developed in one project and deployed to another. See [Deploy Model](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Deploy-Model.aspx?web=1) for more information.
+
+#### 2.5. Select IP Classification Level for the Component
+
+See [IP Classification](../configuration-management/data-governance/classification) for more information.
+
+#### 2.6. Set Export Control Functionalities
+
+See [Export Compliance Component Help](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Deploy-Model.aspx?web=1) for more information.
+
+### 3. Fill Out General Information
+
+Provide core Component metadata:
+
+- **Version**: Auto-calculated but can be modified if needed
+- **Area**: The functional area your component belongs to
+- **Subsystem**: The specific subsystem within the area
+- **Source Type**: Type of source code (Proprietary, Third Party, Open Source, Mixed)
+- **Component Factory Type**: Name of the system that provides Continuous Integration
+
+![component-request-new-general](images/component-request-new-general.png)
+
+> **Note**: If unsure about Area/Subsystem, consult your team lead or visit http://go/polaris
+
+### 4. Define Branch Points
+
+Specify where your component source code should branch from:
+
+- **Is Branching Required**: Indicates if PCM should create the source path
+- **Branch Point Type**: The type of reference point (varies by VCS)
+- **Branch Point Value**: The specific value for the branch point
+- **Branch Point Path**: The source path used for branching (if applicable)
+
+![component-request-new-branch-points](images/component-request-new-branch-points.png)
+
+### 5. Configure Settings
+
+Define process settings:
+
+- **Content Type**: Type of files/assets (API, Test, Doc, Source, Tools)
+- **Is Intended for Single Component Image**: Indicates if component delivers to a single-component image
+  - See [Single Image Components](../configuration-management/definitional-data/single-image-component) section for specific requirements
+- **Is Email Notification Enabled**: Controls whether notifications are sent when component properties change
+
+![component-request-new-settings](images/component-request-new-settings.png)
+
+> **Note**: Depending on the Version Control System type selected, some settings will be different. See [Version Control System Specific Considerations](#version-control-system-specific-considerations).
+
+### 6. Set Up Component Management
+
+Define responsible parties:
+
+- **Lead**: Primary point of contact for the component
+- **Component Lead List**: List of leads for auto-approvals in workflows
+- **Integrator List**: Team/group responsible for component integration
+- **Watchers** (optional): Additional people to include in notifications
+
+![component-request-new-component-management](images/component-request-new-component-management.png)
+
+### 7. Specify Release Version Control
+
+Define version control details:
+
+- **Version Control System**: Locked to your earlier selection
+- **Server**: The specific server name for your VCS
+
+![component-request-new-release-version-control](images/component-request-new-release-version-control.png)
+
+### 8. Define Component Paths
+
+Specify where source code resides and how it syncs:
+
+- **Source Path**: Location where source code is stored
+- **Source Revision**: Branch or revision information
+- **Source Type**: Type of source (matches Content Type)
+- **Workspace Path**: Defines how source syncs locally
+- **Software Component Workspace Root** (if needed): Additional directory structure
+
+![component-request-new-paths-add](images/component-request-new-paths-add.png)
+
+### 9. Associate with Software Images
+
+Define which Software Images the component delivers to:
+
+- Add Software Images using the **Add** button
+- Remove individual images by clicking the "x" icon
+- Use **Clear All** to remove all associations
+
+![component-request-new-software-images-add](images/component-request-new-software-images-add.png)
+
+> **Note**: Software Images are inherited from predecessor components if one is specified
+
+### 10. Add Notes and Comments
+
+Provide optional metadata:
+
+- **Comments**: General notes or documentation about the component
+- Any additional context for reviewers or future reference
+
+![component-request-new-notes](images/component-request-new-notes.png)
+
+### 11. Review Request
+
+Before submission:
+
+1. Click **Review Request** button
+2. Carefully review all entered information
+3. Click **Edit Request** if corrections are needed
+4. Verify all details are accurate
+
+> **Important**: This step does NOT submit the request—it's a final review opportunity
+
+### 12. Submit Request
+
+When ready:
+
+1. Click **Submit Request** button
+2. Confirm successful submission via pop-up notification
+3. Check email for request confirmation with details
+
+![component-request-new-workflow](images/component-request-new-workflow.gif)
+
+### 13. Track Workflow Status
+
+Monitor your request through the workflow stages:
+
+1. **Pre-Processing**: Initializes workflow and data
+2. **Validation**: Verifies request data is valid
+3. **Approval**: Requires necessary approvals before proceeding
+4. **Component Creation**: Creates component definition in PCM
+5. **Factory Setup**: Configures component in CI systems
+6. **Composition**: Associates component with Software Images
+7. **Complete**: Component is fully brought up and ready to use
+
+**Access Request Status**:
+
+- Navigate to **Request** > **Components** > **Request History**
+- Click on your component name to view status details
+- Monitor JIRA ticket for approval tracking
+
+**Workflow Actions Available**:
+
+- **Approve/Reject**: Available during approval stage (for approvers)
+- **Edit**: Available before approval is completed
+- **Abort**: Available before approval is completed
+- **Resume**: Used to restart workflow if issues occur
+
+#### Approving Request
+
+The Lead or a member of the Component Lead List may Approve the workflow, moving it along to actually fulfill the Request to create the new Component.
+
+![component-request-workflow-approve](images/component-request-workflow-approve.gif)
+
+#### Editing Request
+
+If changes are required, the Lead or a member of the Component Lead List may Edit the Request before Approvals.
+
+![component-request-workflow-edit](images/component-request-workflow-edit.gif)
+
+#### Aborting Request
+
+If the workflow has become invalidated, the Lead or a member of the Component Lead List may Abort the Request before Approvals.
+
+![component-request-workflow-abort](images/component-request-workflow-abort.gif)
+
+## Finding and Managing Requests
+
+### View Your Requests
+
+- Go to **Request** > **Components** > **Request History**
+- Click **My Requests** to filter to your submissions
+
+### View All Requests
+
+- Click **All Requests** to see all component requests in PCM
+
+### Filter Requests
+
+- Use the filter/funnel icon on the top right
+- Enter component name (full or partial) to search
+
+### Request Actions
+
+- **View**: Click component name, then select view option
+- **Edit**: Available before approval (Gerrit/Perforce components)
+- **Abort**: Available before approval (Gerrit/Perforce components)
+
+![component-request-workflow-view](images/component-request-workflow-view.gif)
+
+## Version Control System Specific Considerations
+
+While the high-level process remains consistent, each version control system has unique requirements and features:
+
+### Perforce Components
+
+**Additional Setup Options**:
+
+- **Deploy Setup**: Required if component is needed by images on different Perforce servers
+- **Distributable Path**: Root depot location for binary artifacts submission
+
+**Component Factory Settings**:
+
+- **BuildId**: CRM build ID to use as reference base (must be Approved or Completed)
+- **Parent Label in PLF File**: Required when branching from predecessor with PW
+- **Is Build Gated**: Additional gating configuration
+
+**Branch Point Types**:
+
+- Component Revision
+- Perforce Changelist
+- Perforce Label
+
+**CI System Integration**:
+
+- **Type**: Select CI system (CSDS, PW, or None)
+- Full factory setup and build integration available
+
+### Gerrit Components
+
+**Component Models**:
+
+- **Gerrit Component Model 1.0**: Legacy model
+- **Gerrit Component Model 2.0**: Current standard (default selection)
+- Legacy component model is no longer supported
+
+**Branch Point Requirements**:
+
+- **Branch Point Type**: Gerrit Component Tag only
+- **Gerrit Component Tag**: Must be a valid Git tag existing in component source paths
+  - Examples: `bt.lnx.3.0-170802`, `sepolicy.lnx.3.0-170817`
+
+**Source Path Management**:
+
+- **Import from Excel**: Download template and import source paths in bulk
+- **Source Revision**: Branch version (editable for kernel components only)
+- **Is Branching Required**: Indicates if PCM should create source paths
+
+**Source Type**:
+
+- Locked to "Mixed" for Gerrit components
+
+**Factory Setup**:
+
+- Integrates with LINT system
+- Full CI/CD pipeline support
+
+**Special Features**:
+
+- Source path import via Excel template
+- Automatic branch creation in Gerrit
+- JIRA ticket integration for approvals
+
+### Git/GitHub/GitLab Components
+
+> **Note**: This feature is currently intended for QLI teams (AudioReach, Kernel, Graphics, Platform, etc.)
+
+**Server Selection**:
+
+- Choose appropriate Git-based server
+- For GitHub.com components, review "GitHub at Qualcomm" documentation
+- QLI public open component teams typically select "GitHub.com QC OSS"
+
+**IP Classification**:
+
+- Open source components are typically "Non-CCI"
+- Consider if source contains cryptographic elements or controlled technologies
+- Review IP Classification User Documentation if needed
+- Reference: Red-IP Classification, Containment, and Permission Scheme
+
+**Export Compliance**:
+
+- Open-source hosted code typically not subject to export controls
+- Select "None of the mentioned functions/capabilities" if applicable
+- Review Export Compliance documentation for guidance
+- Reference: go/ECComponentHelp
+
+**Source Path Format**:
+
+- Must follow format: `{organization}/{repository}`
+- Example: `qualcomm-linux-stg/sample-component-stg`
+- All specified branches must already exist in the repository
+
+**Current Limitations**:
+
+- **No Factory Bringup**: Type field defaults to "None" (no PW/CSDS integration)
+- **No Branching Support**: Project paths must be created manually before component setup
+- **No Component Factory Settings**: BuildId and PLF not applicable
+- **Manual Branch Creation**: All branches must exist in repository before request
+
+**Pre-Request Requirements**:
+
+1. Repository must already exist on GitHub/GitLab
+2. All branches must be created in the repository
+3. Organization/repository structure must be established
+4. Access permissions must be configured
+
+## Best Practices
+
+1. **Gather Information First**: Collect all required information before starting the request
+2. **Follow Naming Conventions**: Review Component Naming Convention section and ensure compliance
+3. **Use Predecessor When Possible**: Cloning from an existing component saves time and ensures consistency
+4. **Verify Area/Subsystem**: Confirm with your team lead if uncertain
+5. **Review Before Submitting**: Use the Review Request step to catch errors early
+6. **Monitor Workflow**: Check request status regularly and respond promptly to approval requests
+7. **Document Thoroughly**: Use the Notes section to provide context for reviewers and future maintainers
+8. **Plan for Approvals**: Ensure approvers are aware and available before submitting
+9. **Understand VCS Limitations**: Review VCS-specific requirements before starting
+10. **Single Image Components**: Ensure Software Image exists and name matches component name exactly
+11. **Verify Approved Subtypes**: Check approved Component Subtypes before creating new Base Names
+
+## Getting Help
+
+If you encounter issues or have questions:
+
+- **General PCM Help**: Create a ticket at go/pcmhelp or email pcm.help@qualcomm.com
+- **Component Questions**: Contact PCM.Ops team
+- **QUIC Linux Components**: Contact designated Linux component specialist
+- **Documentation Issues**: Report via help ticket
+
+## Related Documentation
+
+- [New Component Request User Guide](https://qualcomm.sharepoint.com/teams/pcm/SitePages/New-Component-Request-User-Guide.aspx)
+- [Requesting a New Gerrit Component In PCM](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Requesting%20a%20New%20Gerrit%20Component%20In%20PCM.aspx)
+- [Requesting a New GitHub/GitLab/Open Source Component in PCM](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Requesting-a-New-Git-Component-in-PCM.aspx)

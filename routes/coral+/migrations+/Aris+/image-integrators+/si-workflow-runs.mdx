@@ -1,0 +1,100 @@
+---
+title: SI Workflow Runs in Coral
+---
+
+# {frontmatter.title}
+
+Each SI build is a Coral workflow run.
+The outer workflow runs the following steps in order.
+
+```
+update-manifest          updates component revisions and labels on versioned.yaml
+validate-manifest        validates the composition against PCM
+create-image-revision    creates the Image revision from the manifest commit
+builds                   CRM build per gating and non-gating build configuration
+axiom-tests              per build configuration, if defined
+custom-procedures        gating and non-gating, if defined
+update-default-manifest  updates default.yaml on success
+```
+
+![SI outer workflow graph in Coral](../images/coral-outer-workflow-si.png)
+
+## update-manifest
+
+Updates the component revisions and labels on `versioned.yaml`
+to the latest revisions to build.
+
+Components pinned to a label are refreshed.
+Components pinned to a raw changelist are not,
+which is why labels are preferred —
+see [sync-items forms](/coral/migrations/Aris/manifest-source-of-truth#sync-items-forms).
+
+## validate-manifest
+
+Validates the composition in `versioned.yaml` against PCM,
+so the SI composition cannot diverge from what PCM holds.
+
+> [!NOTE]
+> This step can be disabled by a flag on the Aris Admin page,
+> for integrators who deliberately want a composition
+> that is not in sync with PCM.
+
+![The Admin page flag that disables validate-manifest](../images/aris-admin-validate-manifest-flag.png)
+
+## create-image-revision
+
+Creates the Image revision from the `versioned.yaml` commit,
+in the format defined in PCM.
+
+Because the revision is created from the commit,
+the revision identifier and the exact composition that produced it
+are recorded together.
+See [Revisioning Changes](/coral/migrations/Aris/revisioning-changes).
+
+## builds
+
+Runs the CRM build for each gating and non-gating build configuration.
+
+Gating is a property of an individual build configuration,
+not of the client it belongs to,
+so one client may have both gating and non-gating configurations.
+
+- Fan-out is per build configuration, and each runs independently.
+- A failure in a gating configuration fails the run for that configuration.
+- A failure in a non-gating configuration is recorded
+    without changing the outcome of the run.
+- Per-configuration outcomes aggregate onto the workflow run.
+
+## axiom-tests
+
+Runs the Axiom tests defined for a build configuration, if any.
+Gating and non-gating semantics are the same as for the `builds` step.
+
+## custom-procedures
+
+Runs the custom procedures defined on the SI, if any,
+for both gating and non-gating steps.
+
+## update-default-manifest
+
+On a successful run,
+updates `default.yaml` with the composition that built,
+so it holds the tip successful composition of the SI.
+
+This step does not run when the build fails,
+so `default.yaml` always reflects a composition that is known to build.
+
+## Monitoring runs
+
+Aris processing writes the Coral workflow details back into Aris
+when the run completes.
+
+Workflow runs are monitored from the Coral UI.
+For the generic workflow run interface,
+see [Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs).
+
+## Patch builds
+
+Patch builds are unchanged.
+The only difference is that the patch build workflow links
+now point to Coral.

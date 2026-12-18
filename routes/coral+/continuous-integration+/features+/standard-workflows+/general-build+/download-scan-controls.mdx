@@ -1,0 +1,67 @@
+---
+title: Download Scan Controls
+---
+
+# {frontmatter.title}
+
+When **Artifacts Download** is enabled, Coral copies the build workspace to the on-prem distribution location. For large `repo`/git workspaces, most of this time is spent **walking the source tree** (millions of entries, including symlink chains into `.repo/projects/*.git`) rather than copying the filtered result set.
+
+Coral provides three inputs in the **Distribution** group of the **Build** workflow template to reduce that scan cost.
+
+## Configuration
+
+Open the inputs section of the build template in your workflow and locate the **Distribution** group. The three controls are:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| **Ignore Symlinks** | Boolean | `true` | Skip symlinks while scanning the source tree. Disable only if you need to copy symlinked artifacts. |
+| **Exclude Directories from Scan** | Multi-line text | `^\.repo$`<br/>`^\.git$` | Skip the listed top-level directories during the scan. One regex per line. |
+| **Include Directories for Scan** | Multi-line text | _(empty)_ | If provided, scan **only** the listed top-level directories. One regex per line. |
+
+![Download Scan Controls inputs](../../../../images/download_scan_controls/download-scan-controls.png)
+
+> [!NOTE]
+> These controls apply to the on-prem distribution copy that runs when **Enable Artifacts Download** is turned on.
+
+## Ignore Symlinks
+
+Enabled by default. When on, the scan does not resolve symlinks, which avoids walking large symlinked git object directories.
+
+- Leave **enabled** (default) for typical builds.
+- **Disable** only if your distribution must include symlinked artifacts.
+
+## Exclude Directories from Scan
+
+Enter one regular expression per line. Any top-level directory matching a pattern is skipped during the scan. This is the most effective lever for large workspaces — exclude directories you do not need to copy.
+
+**Example:**
+
+```
+^\.repo$
+^\.git$
+^out$
+^prebuilts$
+^external$
+```
+
+By default, this field excludes `^\.repo$` and `^\.git$`.
+
+## Include Directories for Scan
+
+Enter one regular expression per line. When set, **only** matching top-level directories are scanned; everything else is skipped. Leave this field empty to scan all directories (subject to the excludes above).
+
+**Example — scan only `sources`:**
+
+```
+^sources$
+```
+
+## Combining Include and Exclude
+
+Both fields can be used together. Include is applied first (restricting the scan to matching top-level directories), then Exclude removes any matching directories from that set.
+
+## Notes
+
+- Each field accepts up to 15,000 characters.
+- Patterns are regular expressions anchored to top-level directory names (e.g. `^external$`).
+- Defaults are backward-compatible: existing workflows get symlink-skipping and `.repo`/`.git` exclusion automatically. Adjust these values as needed for your workspace.

@@ -1,0 +1,198 @@
+---
+title: Evaluating Changes with external dependencies
+---
+
+# {frontmatter.title}
+
+## 1. What this guide covers
+
+When you ask Coral to evaluate an unmerged change, that change often depends on
+other changes. Some of those dependencies live in a **source that your Workflow
+already tracks** — Coral handles those natively. Others live in a source that
+your Workflow **does not** track. Coral calls those **external changes**, and
+resolving them correctly is what this feature is about.
+
+This guide explains:
+
+- what an external change is (and how Coral decides),
+- how Coral resolves an external change so your evaluation still builds,
+- a worked end-to-end example (Scenario 1),
+- what you need to provide, and what to expect in the result.
+
+---
+
+## 2. Key terms
+
+| Term | Meaning |
+|---|---|
+| **Workflow** | A Coral configuration that defines a set of **sources** it tracks and builds together. (This replaces the older "warehouse" grouping — a Workflow is the unit that owns a set of sources and their build variants.) |
+| **Source** | A repository/branch that a Workflow is configured to track. A change "belongs to" the source it was authored against. |
+| **Change** | A unit of code under evaluation, identified by a change number (e.g. `2486511`). May be **unmerged** (still being evaluated) or **merged**. |
+| **External change** | A change whose **source is not defined in the Workflow** running the evaluation. It is a dependency that lives outside the current Workflow's tracked sources. |
+| **Depends-on** | A declared relationship: change A cannot be correctly built/evaluated without change B. Dependencies are transitive (A → B → D). |
+| **CRT (Component Revision Tag)** | A merged, tagged baseline snapshot of a source at a specific point (e.g. `src2.lnx.1.0-180210`). Merged external changes are resolved against the CRT that contains them. |
+| **Variant (Build Config)** | A specific build configuration produced from a source within a Workflow (e.g. `src4.lnx.1.0_Sample.SI.1.0`). |
+
+---
+
+## 3. The core idea
+
+> **A change is "external" purely because of *where its source lives*, not because
+> of *what it is*.** If the change's source is one your Workflow tracks, it's a
+> local dependency. If the source is not defined in your Workflow, it's an
+> external change — and Coral resolves it against a merged baseline (CRT) rather
+> than rebuilding it inside your evaluation.
+
+This keeps evaluations fast and correct: you only build what your Workflow owns,
+and you consume everything else at a known-good, merged snapshot.
+
+---
+
+## 4. How Coral resolves external changes
+
+When you submit change **A** for evaluation, Coral does the following:
+
+1. **Builds the dependency graph.** It walks A's `depends-on` relationships,
+   transitively, to find every change A needs (directly or indirectly).
+2. **Classifies each dependency** by asking one question per change:
+   *"Is this change's source defined in the Workflow I'm evaluating in?"*
+   - **Yes → local dependency.** Coral pulls it into the evaluation the normal way.
+   - **No → external change.** Coral resolves it against a baseline instead.
+3. **Resolves each external change to a CRT.** An external change must be
+   **merged** and reachable through a CRT of its own source. Coral binds the
+   dependency to that CRT so the evaluation consumes the exact merged snapshot
+   that contains the change.
+4. **Composes the evaluation.** A is built/evaluated against your Workflow's
+   sources *plus* the pinned CRTs for every external dependency.
+
+The important guarantee: **external changes are consumed at a fixed, merged CRT
+— they are not re-evaluated as part of your run.** If an external dependency is
+still unmerged (no CRT contains it yet), it cannot be resolved this way; see
+[§7 Limitations](#7-limitations-and-error-cases).
+
+---
+
+## 5. Example scenario - 1
+
+This is the scenario illustrated below
+
+![Scenario 1 — evaluating change A with external changes B, C, D](../../images/ext-dep-scenario1-coral.gif)
+
+**Setup**
+
+- **Change to evaluate:** `A = 2486511` (unmerged).
+- **External dependencies:** `B`, `C`, `D` — all merged, each living in a source
+  the evaluating Workflow does **not** track.
+
+**Dependency graph**
+
+```
+A (2486511, unmerged)
+ ├─ depends-on → B (2462161, merged)
+ │                └─ depends-on → D (2138121, merged)
+ └─ depends-on → C (2429247, merged)
+```
+
+**Classification and resolution**
+
+| Change | Source | In evaluating Workflow? | Classified as | Resolved via CRT |
+|---|---|---|---|---|
+| A `2486511` | `src4.lnx.1.0` | — (this is the change under eval) | Unmerged change to evaluate | — |
+| B `2462161` | `src2.lnx.1.0` | No | **External change** | `src2.lnx.1.0-180210` (CRT1) |
+| C `2429247` | `src3.lnx.1.0` | No | **External change** | `src3.lnx.1.0-180324` (CRT3) |
+| D `2138121` | `src.lnx.1.0` | No | **External change** | `src.lnx.1.0-171211.1` (CRT2) |
+
+**What Coral does**
+
+1. Walks A's graph and discovers B and C directly, then D transitively (via B).
+2. For each of B, C, D, the source is **not** part of the evaluating Workflow,
+   so all three are classified as external changes.
+3. Each is already **merged**, so Coral pins it to the CRT that contains it
+   (CRT1 / CRT2 / CRT3 above).
+4. Coral evaluates A against its own Workflow sources plus those three pinned
+   CRTs. Nothing external is rebuilt — it is consumed at the merged baseline.
+
+**Net result:** A single evaluation of the unmerged change A that is correct with
+respect to its cross-source dependencies, without dragging B, C, or D into the
+build as first-class changes.
+
+---
+
+## 6. What you need to provide
+
+- **The change to evaluate** (e.g. `A`). Submit it the normal way.
+- **Declared `depends-on` relationships.** Coral resolves what is declared. If a
+  dependency is not declared (directly or transitively), Coral cannot know to
+  pull it in.
+- **Nothing special for the external ones.** You do **not** list CRTs by hand.
+  Coral classifies each dependency automatically (source-in-Workflow test) and
+  picks the CRT that contains each merged external change.
+
+---
+
+## 8. Frequently asked questions
+
+**Q: Why is D external even though it's on `src.lnx.1.0`, the same source string as A?**
+Because "external" is decided against **the Workflow doing the evaluation** — if
+that Workflow does not define `src.lnx.1.0` as one of its tracked sources, any
+change on it (including D) is external. The source name matching A's does not, by
+itself, make it local.
+
+**Q: Do external changes get rebuilt in my run?**
+Yes, all reference sources are updated and synced again which include the external dependencies
+and then build step is executed.
+
+**Q: What if two external dependencies resolve to different CRTs of the same component?**
+Each dependency is pinned to the CRT that contains it. Coral resolves to a single earliest 
+CRT that includes both the dependent changes.
+
+**Q: I added a dependency but Coral didn't pick it up.**
+Confirm the `depends-on` relationship is declared and that the dependency is
+merged into a CRT. Undeclared or unmerged dependencies are the two most common
+causes.
+
+**Q: What about circular dependencies ?
+Circular dependencies among tracked sources of the Wrokflow are queued together as a single request.
+But circular dependencies with component sources not in the workflow tracked sources are not supported.
+
+**Q: How do I know what CRT was the external change resolved to ?
+Coral on resolving the external dependency would put V+1 by cidepresolver on the change with the CRT
+details for each dependency.
+![Resolved external dependencies](../../images/resolved-crt-on-gerrit.png)
+
+**Q: How do I reset dependency resolution if a `depends-on` relationship changes or is removed?**
+Reset the Dependency Resolver's Verified bit to have dependency resolution run again after changing or removing a `depends-on` relationship. On a failed workflow run that includes a Gerrit change with an external dependency, select the change in **Requests** and click **Reset Dependency Resolver Verified**. You can also reset it for all Gerrit changes from the run's **More actions** menu. The Gerrit **Checks** tab provides **RESET DEPENDENCY RESOLVER VERIFIED** next to **Reset Verified**. See [Reset Dependency Resolver Verified on the workflow run page](/coral/workflow-platform/features/improved-workflow-run-page#reset-dependency-resolver-verified).
+
+![Reset Dependency Resolver Verified action on a Gerrit check](../../images/workflow-run-page/reset-dependency-resolver-verified-gerrit-checks.png)
+
+The Gerrit **Checks** tab also provides **RESET DEPENDENCY RESOLVER VERIFIED** for a check. When a request is already queued, the action is available from its request entry as well:
+
+![Reset Dependency Resolver Verified action for a queued Gerrit request](../../images/workflow-run-page/reset-dependency-resolver-verified-gerrit-checks-queued-request.png)
+
+If you need to reset dependency resolution through the API, use the Coral External API endpoint `coral/api/external/v1/auto-sw/gerrit/reset` with your usual External API authentication. The API removes any existing queued request for the Gerrit change before resetting the Dependency Resolver Verified bit. For example, send this JSON payload, replacing the change, patchset, and check name with the values for your change:
+
+```json
+{
+  "change": 9999999,
+  "patchset": 1,
+  "checkName": "workflow-name",
+  "actionName": "RESET DEPENDENCY RESOLVER VERIFIED",
+  "attempt": 0,
+  "workflowRunId": ""
+}
+```
+
+See [External APIs](/coral/continuous-integration/features/external-apis#authentication) for authentication details.
+
+---
+
+## 9. Key takeaways
+
+- An **external change** = a dependency whose **source is not defined in your
+  Workflow**. That single test is the whole classification rule.
+- External changes are **resolved against merged CRT baselines**, not rebuilt in
+  your evaluation.
+- Coral walks `depends-on` **transitively** and classifies every change, so you
+  only need to declare dependencies correctly — CRT selection is automatic.
+- An external dependency must be **merged** to be resolvable; unmerged externals
+  must be handled first.

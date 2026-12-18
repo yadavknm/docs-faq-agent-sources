@@ -1,0 +1,173 @@
+<mxfile host="65bd71144e" pages="1">
+    <diagram name="Host Triage" id="triage-diagram">
+        <mxGraphModel dx="1540" dy="1098" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="2040" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" value="Host Maintenance / Issue Triage Workflow" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=30;fontStyle=1;fontColor=#180061;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="400" y="30" width="1800" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="t1" value="1. App Team detects&#xa;bad host behavior&#xa;(Coral workflow failures, slowness)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D4FCE1;gradientColor=#6DDE9B;strokeColor=#1F7A3A;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="110" width="500" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="t2" value="2. Report issue&#xa;via ticket" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D4FCE1;gradientColor=#6DDE9B;strokeColor=#1F7A3A;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="280" width="500" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="td1" value="Is triage&#xa;urgent?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF9C4;gradientColor=#FFE27A;strokeColor=#9A7B00;fontColor=#000000;fontSize=18;fontStyle=1;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="1140" y="430" width="320" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="t3a" value="3a. App Team runs:&#xa;./coral-resource update&#xa;--labels &#39;{&quot;deleteLabels&quot;:[...]}&#39;&#xa;--comment &quot;removed for triage&quot;&#xa;&#xa;(App has admin rights in Coral org)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D4FCE1;gradientColor=#6DDE9B;strokeColor=#1F7A3A;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;align=center;verticalAlign=middle;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="500" y="640" width="500" height="190" as="geometry"/>
+                </mxCell>
+                <mxCell id="t3b" value="3b. App Team files ticket" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D4FCE1;gradientColor=#6DDE9B;strokeColor=#1F7A3A;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1600" y="640" width="500" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="t4b" value="4b. IT pulls host out of pool&#xa;via same coral-resource&#xa;update --labels command" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1600" y="740" width="500" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="t5" value="5. Host is now out of rotation&#xa;(no new Coral workflows assigned)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0DFFF;gradientColor=#C8A0F2;strokeColor=#6D28D9;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="920" width="500" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="t6" value="&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;6. IT Team investigates:&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;• Check healthcheck output&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;• Review systemd logs:&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;/span&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;streaming-fluent-bit.service&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;jenkins agent services&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;• Check filer mounts&lt;br&gt;&lt;div&gt;&lt;div style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251);&quot;&gt;&lt;span style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251); white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251); white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251); white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251); white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;color: rgb(63, 63, 63); scrollbar-color: rgb(226, 226, 226) rgb(251, 251, 251); white-space: pre;&quot;&gt;&#x9;&lt;/span&gt;&lt;span style=&quot;color: rgb(0, 0, 0);&quot;&gt;• Check docker issues&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;color: rgb(0, 0, 0);&quot;&gt;&lt;br&gt;&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontColor=#000000;fontSize=15;spacingLeft=16;spacingRight=12;spacingTop=10;spacingBottom=10;align=left;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="1060" width="500" height="220" as="geometry"/>
+                </mxCell>
+                <mxCell id="td2" value="Host-level&#xa;or&#xa;BaaS/Coral-level?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF9C4;gradientColor=#FFE27A;strokeColor=#9A7B00;fontColor=#000000;fontSize=18;fontStyle=1;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="1120" y="1330" width="360" height="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="t7a" value="7a. IT fixes host issue:&lt;br&gt;• OS patch / reboot&lt;br&gt;• Fix docker daemon config&lt;br&gt;• Fix broken filer mount&#xa;  (/mnt/baas-efs/* stale or permission denied)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;align=center;verticalAlign=middle;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="240" y="1547" width="460" height="140" as="geometry"/>
+                </mxCell>
+<mxCell id="t7b" value="7b. IT tries ./coral-resource doctor first;&#xa;if unresolved, escalate to BaaS Team:&#xa;• Jenkins agent service down or won&#39;t reconnect&#xa;• Fluent Bit service stopped / not shipping logs&#xa;• mTLS certificate expired / renewal failed&#xa;• BaaS Resource API unreachable from host" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEFC4;gradientColor=#FFC95A;strokeColor=#B45309;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;align=center;verticalAlign=middle;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1900" y="1440" width="480" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="t8b" value="8b. BaaS investigates backend,&#xa;fixes, notifies IT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEFC4;gradientColor=#FFC95A;strokeColor=#B45309;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1900" y="1720" width="480" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="t9" value="9. IT re-adds labels:&#xa;./coral-resource update&#xa;--labels &#39;{&quot;addLabels&quot;:[...]}&#39;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="1740" width="500" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="t10" value="10. Host rejoins production pool" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0DFFF;gradientColor=#C8A0F2;strokeColor=#6D28D9;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1050" y="1910" width="500" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="t11" value="11. IT notifies App Team:&#xa;&quot;Host restored to pool&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontColor=#000000;fontSize=15;spacingLeft=12;spacingRight=12;spacingTop=10;spacingBottom=10;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="1700" y="1910" width="500" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="te1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F7A3A;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t1" target="t2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F7A3A;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t2" target="td1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te3a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F7A3A;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;exitX=0;exitY=0.5;exitDx=0;exitDy=0;fontFamily=Helvetica" parent="1" source="td1" target="t3a" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te3a-lbl" value="Yes" style="text;html=1;strokeColor=#1F7A3A;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="1020" y="490" width="80" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="te3b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1F7A3A;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;fontFamily=Helvetica" parent="1" source="td1" target="t3b" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te3b-lbl" value="No" style="text;html=1;strokeColor=#1F7A3A;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="1500" y="490" width="80" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="te4b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t3b" target="t4b" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te5a" value="labels removed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6D28D9;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;fontFamily=Helvetica;verticalAlign=bottom;spacingBottom=8" parent="1" source="t3a" target="t5" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="0" y="-15" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="te5b" value="labels removed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6D28D9;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;fontFamily=Helvetica;verticalAlign=bottom;spacingBottom=8" parent="1" source="t4b" target="t5" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="0" y="-15" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="te6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t5" target="t6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t6" target="td2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te8a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;exitX=0;exitY=0.5;exitDx=0;exitDy=0;fontFamily=Helvetica" parent="1" source="td2" target="t7a" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te8a-lbl" value="Host-level" style="text;html=1;strokeColor=#1E40AF;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="860" y="1395" width="140" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="te8b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;fontFamily=Helvetica" parent="1" source="td2" target="t7b" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te8b-lbl" value="BaaS / Coral-level" style="text;html=1;strokeColor=#B45309;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="1580" y="1395" width="200" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="te9a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="t7a" target="t9" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te9b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14" parent="1" source="t7b" target="t8b" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te10a-lbl" value="Fixed" style="text;html=1;strokeColor=#1E40AF;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="780" y="1603" width="90" height="28" as="geometry"/>
+                </mxCell>
+<mxCell id="te10b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;fontFamily=Helvetica;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="t8b" target="t9" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te10b-lbl" value="Fixed" style="text;html=1;strokeColor=#B45309;fillColor=#FFFFFF;align=center;verticalAlign=middle;fontSize=14;fontColor=#000000;rounded=1;fontFamily=Helvetica" parent="1" vertex="1" connectable="0">
+                    <mxGeometry x="1820" y="1756" width="90" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="te11" value="labels added back" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#6D28D9;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontSize=14;fontFamily=Helvetica" parent="1" source="t9" target="t10" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="te12" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1E40AF;strokeWidth=2;endArrow=classicThin;endFill=1;endSize=10;labelBackgroundColor=none;fontFamily=Helvetica;fontSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0" parent="1" source="t10" target="t11" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A5A75;strokeWidth=2;fontSize=15;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="60" y="60" width="700" height="220" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-title" value="Legend — color coding by role" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#180061;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="80" y="72" width="600" height="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-app-sw" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D4FCE1;gradientColor=#6DDE9B;strokeColor=#1F7A3A;fontSize=15;fontColor=#000000;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="80" y="110" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-app-tx" value="App Team action" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="116" y="110" width="220" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-it-sw" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E4FF;gradientColor=#7EA3FF;strokeColor=#1E40AF;fontSize=15;fontColor=#000000;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="370" y="110" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-it-tx" value="IT Team action" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="406" y="110" width="220" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-baas-sw" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEFC4;gradientColor=#FFC95A;strokeColor=#B45309;fontSize=15;fontColor=#000000;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="80" y="145" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-baas-tx" value="BaaS Team action" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="116" y="145" width="220" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-auto-sw" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E5E7EB;gradientColor=#B8BEC9;strokeColor=#475569;fontSize=15;fontColor=#000000;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="370" y="145" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-auto-tx" value="Automated CLI step" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="406" y="145" width="240" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-pool-sw" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0DFFF;gradientColor=#C8A0F2;strokeColor=#6D28D9;fontSize=15;fontColor=#000000;fontFamily=Helvetica;shadow=1;arcSize=15" parent="1" vertex="1">
+                    <mxGeometry x="80" y="180" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-pool-tx" value="Host / pool state" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="116" y="180" width="220" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-dec-sw" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF9C4;gradientColor=#FFE27A;strokeColor=#9A7B00;fontSize=18;fontColor=#000000;fontFamily=Helvetica;fontStyle=1" parent="1" vertex="1">
+                    <mxGeometry x="370" y="180" width="26" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-dec-tx" value="Decision" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#333333;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="406" y="180" width="220" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="lg-note" value="Edge labels (white-filled badges) sit off the arrow line for readability." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=14;fontColor=#4A5A75;fontStyle=2;fontFamily=Helvetica" parent="1" vertex="1">
+                    <mxGeometry x="80" y="220" width="600" height="40" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

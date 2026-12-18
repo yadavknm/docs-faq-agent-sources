@@ -1,0 +1,295 @@
+---
+title: Examples on How to Target Resources in Coral
+---
+
+## Examples on How to Target Resources in Coral
+
+### 1. Target On-Premise Resources
+
+**Description:** Example workflow configured to run on Qualcomm's on-premise infrastructure with customizable system specifications.
+
+**Compute:**
+- Configurable minimum-memory-gb, OS, site, and architecture
+- minimum-memory-gb, provider, containment, site, os, architecture, and purpose are labels used to determine and fetch a compute instance from the on-premise resource pool.
+
+**Workspace:**
+- Configurable size-gb, sliding-expiration-in-minutes, absolute-expiration-in-minutes
+- workspaceType can take values of `SSD` or `CBS` (Coral Block Storage) for loopback
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: string
+        default: Ubuntu22.04.2
+      site:
+        type: string
+        default: SanDiego
+      workspaceSizeInGB:
+        type: number
+        default: 10
+      architecture:
+        type: string
+        default: AMD64
+      message:
+        type: string
+        default: "Hello, World!"
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: 10
+        provider: Qualcomm
+        containment: Qualnet
+        site: ${{ inputs.site }}
+        os: ${{ inputs.os }}
+        architecture: ${{ inputs.architecture }}
+        purpose: testing
+      workspace:
+        workspace-type: CBS
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+        sliding-expiration-in-minutes: 100
+        absolute-expiration-in-minutes: 500
+
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  onprem-job:
+    steps:
+      - run: echo "${{ inputs.message }}"
+```
+
+### 2. How to Reuse a Workspace in On-Premise with Labels
+
+**Description:** Example workflow configured to run on Qualcomm's on-premise infrastructure with customizable system specifications.
+
+**Workspace:**
+- Configurable labels
+- If labels are provided, the Coral system will attempt to find a workspace associated with those labels and use it for the workflow. If no workspace is found, it will create a new one.
+- If multiple workspaces are attached to the same labels, any active one can be returned.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: string
+        default: Ubuntu22.04.2
+      site:
+        type: string
+        default: SanDiego
+      workspaceSizeInGB:
+        type: number
+        default: 10
+      architecture:
+        type: string
+        default: AMD64
+      message:
+        type: string
+        default: "Hello, World!"
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: Qualcomm
+        containment: Qualnet
+        site: ${{ inputs.site }}
+        os: ${{ inputs.os }}
+        architecture: ${{ inputs.architecture }}
+        purpose: testing
+      workspace:
+        labels:
+          - name: WorkflowLevel
+            values:
+              - TargetFlow
+          - name: WorkflowName
+            values:
+              - testing
+
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  onprem-job:
+    steps:
+      - run: echo "${{ inputs.message }}"
+```
+
+### 3. How to Reuse a Workspace in On-Premise with workspaceId
+
+**Workspace:**
+- Configurable workspaceId
+- If workspaceId is provided, the system will look for a workspace linked with the workspaceId and use it for the workflow.
+- **Note: workspaceId cannot be used with labels.**
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: string
+        default: Ubuntu22.04.2
+      site:
+        type: string
+        default: SanDiego
+      workspaceSizeInGB:
+        type: number
+        default: 10
+      architecture:
+        type: string
+        default: AMD64
+      message:
+        type: string
+        default: "Hello, World!"
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: Qualcomm
+        containment: Qualnet
+        site: ${{ inputs.site }}
+        os: ${{ inputs.os }}
+        architecture: ${{ inputs.architecture }}
+        purpose: testing
+      workspace:
+        workspaceId: 1234567890
+
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  onprem-job:
+    steps:
+      - run: echo "${{ inputs.message }}"
+```
+
+### 4. Target Cloud Resources
+
+**Description:** Demonstrates how to configure custom resources for cloud workflows by specifying minimum memory requirements.
+
+**Compute:**
+- Configurable minimum-memory-gb, compute-type, preferred-generation, machine-image
+- compute-type can take multiple values such as ComputeOptimized, GeneralPurpose, GeneralPurposeNetworkOptimized, and MemoryOptimized
+- preferred-generation can take values of Current or Edge, and is used to select a preferred hardware generation for the compute type (e.g. to target AWS EC2 "d" type instances that come with local NVMe SSD storage)
+- Currently, only AWS is supported as a provider
+- machine-image (AMI), compute-type, and preferred-generation are optional fields
+
+**Workspace:**
+- Configurable workspace-type, size-gb, size-bytes, sliding-expiration-in-minutes, absolute-expiration-in-minutes
+- workspace-type can take values of HDD, PremiumSSD, SSD, or NvmeSSD
+- size-bytes can be used as an alternative to size-gb to specify the provisioned storage size in bytes
+- NvmeSSD is only supported when compute-type is MemoryOptimized or ComputeOptimized — use NvmeSSD when targeting AWS EC2 "d" type instances (e.g. m5d, c5d, r5d), which come with local NVMe SSD storage
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      minimumMemory:
+        type: number
+        default: 16
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+        compute-type: ComputeOptimized
+        preferred-generation: Edge
+      workspace:
+        workspace-type: NvmeSSD
+        size-gb: 10
+
+        
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  compute-job:
+    steps:
+      - run: echo "Cloud job"
+```
+
+## Resource Specification Syntax
+
+### 1. Partial expression-based resources
+
+**Description:** Specify resource properties individually, mixing static values with expressions. This approach allows parameterization of specific properties while keeping others fixed.
+
+``` yaml
+coral.actions/resource:
+  compute:
+    minimum-memory-gb: 10
+    site: ${{ inputs.site }}
+    os: ${{ inputs.os }}
+  workspace:
+    size-gb: ${{ inputs.workspaceSizeInGB }}
+```
+
+### 2. Full Expression-Based Resources
+
+**Description:**  Specify the entire resource configuration as a single expression.
+
+**Template**
+```yaml
+coral.actions/resource: ${{inputs.resource}}
+```
+
+**Inputs**
+```json
+"resource": {
+    "compute": {
+        "minimum-memory-gb": 16,
+        "provider": "AWS"
+    },
+    "workspace": {
+        "size-gb": 32
+    }
+}
+```
+
+### 3. Multi-Value Affinity Expressions
+
+**Description:** Specify multiple acceptable values for affinity properties such as `site` and `os`. Template Service evaluates the expressions and passes all acceptable values to dynamic resource selection, allowing the job to use a resource that matches any listed site and any listed operating system.
+
+Define each multi-value property as a YAML list. List items can be static values, input expressions, or a combination of both. Resource selection treats the values within each property as alternatives. For example, the configuration below can select a resource in either listed site with either listed operating system. Continue to use a scalar value when only one value is acceptable.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      primary-site:
+        type: string
+        default: SanDiego
+      secondary-site:
+        type: string
+        default: LasVegas
+      primary-os:
+        type: string
+        default: Ubuntu22.04.1
+      secondary-os:
+        type: string
+        default: Ubuntu22.04.2
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: Qualcomm
+        containment: Qualnet
+        site:
+          - ${{ inputs.primary-site }}
+          - ${{ inputs.secondary-site }}
+        os:
+          - ${{ inputs.primary-os }}
+          - ${{ inputs.secondary-os }}
+        architecture: AMD64
+```

@@ -1,0 +1,334 @@
+---
+title: Build Diff API
+id: build-diff
+---
+
+# FindCR Build Diff API
+
+- **Summary**
+  - Provides CR and Gerrit change delta between two SI builds or two AU builds.
+  - Utilized by the QSWAT CR Discovery Service API to report on Linux-based images.
+- **Status**
+  - Live in production.
+
+## Algorithm
+
+1. Let `OLD` and `NEW` represent the input builds. If they are input as CRM SI build IDs, convert them to AU build IDs.
+2. Let `COMMITs` represent the list of commits made between `OLD` and `NEW`.
+   - Build a list of commits for all projects present in the AU `versioned.xml` manifests of `OLD` and `NEW` by running `git log <old-commit-id>..<new-commit-id>`.
+3. Let `CRs` represent the list of CRs associated with changes found between `OLD` and `NEW`.
+   - Map `COMMITs` to Gerrit changes, then map changes to CRs.
+   - Multiple changes may be found per commit due to identical histories across branches. Pick just one change per commit to avoid over-reporting.
+   - Use the Gerrit change-to-CR association in Orbit to build CRs from the list of changes.
+4. SCM activities between `OLD` and `NEW` — such as re-targeting a CRB, switching project branches, or merging two project branch histories — may yield changes between `OLD` and `NEW` that were already present in `OLD` with different commit IDs. Filter CRs as follows to handle such cases:
+   - **Current production method:** Run the build diff in reverse (`NEW..OLD`) and filter from `CRs` any items found in the reverse diff.
+   - **Improved method (proposed):** Filter CR fixes already present in `OLD` from `CRs` using the output of the [FindCR Are Fixed API](./are-crs-fixed) with `(OLD, CRs)`.
+5. Return `CRs` with associated changes and associated SLOC counts, as shown in the examples below.
+
+## Examples
+
+### Example: two SIs, external report
+
+```bash
+old=LNX.LA.3.5.2-01310-8x74.0-1
+new=LNX.LA.3.5.2.2-00600-8x74.0-1
+external=1
+url="https://git-findcr.qualcomm.com/api/rest/findCRsByImageBuild?IsExternalReport=$external&OldSoftwareItem=$old&NewSoftwareItem=$new"
+curl -k "$url" | json_pp
+```
+
+```json
+[
+  {
+    "CRNumber": 620154,
+    "FixReverted": false,
+    "FixStatus": "Complete",
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 0,
+            "ImportantLinesAdded": 4,
+            "FixFilePathInWorkspace": "LINUX/android/kernel/drivers/gpu/msm/kgsl_events.c",
+            "OriginalFixFilePath": "drivers/gpu/msm/kgsl_events.c",
+            "UnimportantLinesAdded": 6,
+            "FixFilePathInSoftwareItem": "drivers/gpu/msm/kgsl_events.c",
+            "UnimportantLinesRemoved": 0,
+            "ImportantLinesModified": 2,
+            "UnimportantLinesModified": 3,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": null,
+        "GitCommitID": "a092e9e67631ccf88ea49e4eab3a4b8179da9f8d",
+        "ProjectPath": "kernel",
+        "VersionControlSystemProject": "kernel/msm",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": null,
+        "GitParentCommitIDs": [],
+        "VersionControlSystemReviewInstance": null,
+        "GerritChangeNumber": null,
+        "GitCommitIDInSoftwareItem": "ecb7d7ef96df2b85f4abd0e936efeea3da8b27e3"
+      }
+    ]
+  },
+  {
+    "CRNumber": 630182,
+    "FixReverted": false,
+    "FixStatus": "Complete",
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 2,
+            "ImportantLinesAdded": 20,
+            "FixFilePathInWorkspace": "LINUX/android/kernel/arch/arm/mach-msm/cpr-regulator.c",
+            "OriginalFixFilePath": "arch/arm/mach-msm/cpr-regulator.c",
+            "UnimportantLinesAdded": 4,
+            "FixFilePathInSoftwareItem": "arch/arm/mach-msm/cpr-regulator.c",
+            "UnimportantLinesRemoved": 0,
+            "ImportantLinesModified": 1,
+            "UnimportantLinesModified": 0,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": null,
+        "GitCommitID": "6bcf9492b42e0217ce8535e36637feead46486eb",
+        "ProjectPath": "kernel",
+        "VersionControlSystemProject": "kernel/msm",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": null,
+        "GitParentCommitIDs": [],
+        "VersionControlSystemReviewInstance": null,
+        "GerritChangeNumber": null,
+        "GitCommitIDInSoftwareItem": "ecb7d7ef96df2b85f4abd0e936efeea3da8b27e3"
+      }
+    ]
+  }
+]
+```
+
+### Example: two AUs, internal report
+
+```bash
+old=AU_LINUX_ANDROID_LNX.LA.3.5.2_RB1.04.04.02.065.044
+new=AU_LINUX_ANDROID_LNX.LA.3.5.1_RB1.04.04.03.048.061
+url="https://git-findcr.qualcomm.com/api/rest/findCRsByAuBuild?OldAu=$old&NewAu=$new"
+curl -k "$url" | json_pp
+```
+
+```json
+[
+  {
+    "CRNumber": 656770,
+    "FixReverted": false,
+    "FixStatus": "Complete",
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 0,
+            "ImportantLinesAdded": 4,
+            "FixFilePathInWorkspace": "LINUX/android/kernel/drivers/gpu/msm/kgsl_events.c",
+            "OriginalFixFilePath": "drivers/gpu/msm/kgsl_events.c",
+            "UnimportantLinesAdded": 6,
+            "FixFilePathInSoftwareItem": "drivers/gpu/msm/kgsl_events.c",
+            "UnimportantLinesRemoved": 0,
+            "ImportantLinesModified": 2,
+            "UnimportantLinesModified": 3,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "GitCommitID": "9f72ce0df6245be3a3fee8179f7152567fde6f7f",
+        "ProjectPath": "kernel",
+        "VersionControlSystemProject": "kernel/msm",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": "TODO",
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "GerritChangeNumber": 654987,
+        "GitCommitIDInSoftwareItem": "437ba3961631212b79921e86072f089c444a1efc"
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 6,
+            "ImportantLinesAdded": 8,
+            "FixFilePathInWorkspace": "LINUX/android/kernel/drivers/gpu/msm/adreno.c",
+            "OriginalFixFilePath": "drivers/gpu/msm/adreno.c",
+            "UnimportantLinesAdded": 0,
+            "FixFilePathInSoftwareItem": "drivers/gpu/msm/adreno.c",
+            "UnimportantLinesRemoved": 0,
+            "ImportantLinesModified": 3,
+            "UnimportantLinesModified": 0,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "GitCommitID": "d65b0e5505fdedfa4edb7cf209db3379896c399a",
+        "ProjectPath": "kernel",
+        "VersionControlSystemProject": "kernel/msm",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": "TODO",
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "GerritChangeNumber": 754224,
+        "GitCommitIDInSoftwareItem": "437ba3961631212b79921e86072f089c444a1efc"
+      }
+    ]
+  },
+  {
+    "CRNumber": 640934,
+    "FixReverted": false,
+    "FixStatus": "Complete",
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "AffectedFiles": [
+          {
+            "ImportantLinesRemoved": 4,
+            "ImportantLinesAdded": 8,
+            "FixFilePathInWorkspace": "LINUX/android/hardware/qcom/display/libhwcomposer/hwc_mdpcomp.cpp",
+            "OriginalFixFilePath": "libhwcomposer/hwc_mdpcomp.cpp",
+            "UnimportantLinesAdded": 3,
+            "FixFilePathInSoftwareItem": "libhwcomposer/hwc_mdpcomp.cpp",
+            "UnimportantLinesRemoved": 5,
+            "ImportantLinesModified": 0,
+            "UnimportantLinesModified": 0,
+            "FixConditionMet": true
+          }
+        ],
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "GitCommitID": "26b31919c2c1d0e5f19aa13736ea5344b0f96aa6",
+        "ProjectPath": "hardware/qcom/display",
+        "VersionControlSystemProject": "platform/hardware/qcom/display",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritChangeID": "TODO",
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "GerritChangeNumber": 773351,
+        "GitCommitIDInSoftwareItem": "3c9680fd3c4da03379151d081c2026572fb9f960"
+      }
+    ]
+  }
+]
+```
+
+### Example: two AUs
+
+```bash
+old=AU_LINUX_ANDROID_LA.BF.1.1.05.00.02.162.244
+new=AU_LINUX_ANDROID_LA.BF.1.1.05.00.02.162.246
+url="https://git-findcr.qualcomm.com/api/rest/build_diff?OldItem=$old&NewItem=$new&RequireCRs=0&IncludeInProgressCRs=1&IsExternalReport=0"
+curl -k "$url" | json_pp
+# response body is the same format as above
+```
+
+### Example: two component revisions
+
+```bash
+old=display.lnx.1.0-00050    # Old component revision
+new=display.lnx.1.0-00060    # New component revision
+require_crs=1                # If 0, commits not associated to CRs won't be shown
+include_inprogress_crs=0     # If 1, even CRs whose fix_status is not 'Complete' are shown
+change_details=1             # If 0, ChangeDetails is not returned
+url="https://git-findcr.qualcomm.com/api/rest/findCRsByComponentRevision?OldItem=$old&NewItem=$new&RequireCRs=$require_crs&IncludeInProgressCRs=$include_inprogress_crs&ChangeDetails=$change_details"
+curl -k "$url" | json_pp
+```
+
+```json
+[
+  {
+    "CRNumber": 864581,
+    "ChangeDetails": [
+      {
+        "AffectedFiles": [
+          {
+            "FixConditionMet": true,
+            "FixFilePathInSoftwareItem": "libgralloc/alloc_controller.cpp",
+            "FixFilePathInWorkspace": null,
+            "ImportantLinesAdded": 0,
+            "ImportantLinesModified": 1,
+            "ImportantLinesRemoved": 0,
+            "OriginalFixFilePath": "libgralloc/alloc_controller.cpp",
+            "UnimportantLinesAdded": 0,
+            "UnimportantLinesModified": 0,
+            "UnimportantLinesRemoved": 0
+          }
+        ],
+        "GerritChangeID": "Ie1c6f3965a0b6ae1db399fc856b4deb55880463e",
+        "GerritChangeNumber": 1533488,
+        "GerritOwnerUsername": "ranjith",
+        "GerritSubject": "gralloc: Fix RAW10 stride",
+        "GitCommitID": "88ca25b831be26d5f1b6c4b4ce3e13bc045323a0",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["e5002e8d17f73edd09dc65585677ecfb050f6799"],
+        "ProjectPath": null,
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "VersionControlSystemProject": "platform/hardware/qcom/display",
+        "VersionControlSystemProjectShipStatus": null,
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "VersionControlSystemType": "Git"
+      }
+    ],
+    "FixReverted": false,
+    "FixStatus": "Complete"
+  }
+]
+```
+
+### Example: two image revisions
+
+```bash
+si=QSWAT.GIT.1.0             # Software Image name
+old=3                        # Old revision
+new=5                        # New revision
+require_crs=1                # If 0, commits not associated to CRs won't be shown
+include_inprogress_crs=0     # If 1, even CRs whose fix_status is not 'Complete' are shown
+change_details=1             # If 0, ChangeDetails is not returned
+url="https://git-findcr-test.qualcomm.com/api/rest/findCRsByImageRevision?SI=$si&OldRevisionNumber=$old&NewRevisionNumber=$new&RequireCRs=$require_crs&IncludeInProgressCRs=$include_inprogress_crs&ChangeDetails=$change_details"
+curl -k "$url" | json_pp
+```
+
+```json
+[
+  {
+    "CRNumber": 10912357,
+    "ChangeDetails": [
+      {
+        "AffectedFiles": [
+          {
+            "FixConditionMet": true,
+            "FixFilePathInSoftwareItem": "src/file11.txt",
+            "FixFilePathInWorkspace": "git1a/src/file11.txt",
+            "ImportantLinesAdded": 0,
+            "ImportantLinesModified": 0,
+            "ImportantLinesRemoved": 0,
+            "OriginalFixFilePath": "src/file11.txt",
+            "UnimportantLinesAdded": 0,
+            "UnimportantLinesModified": 0,
+            "UnimportantLinesRemoved": 0
+          }
+        ],
+        "GerritChangeID": "Ic78d2ca627a9f84e0ada199fa4acbf6990bd4770",
+        "GerritChangeNumber": 100000413,
+        "GerritOwnerUsername": "ajagup",
+        "GerritSubject": "Add file11",
+        "GitCommitID": "0c77d7dd5c41f08d8d1047c2d8b390a9b33303db",
+        "GitCommitIDInSoftwareItem": "refs/tags/git1.qswat.1.0-00007",
+        "GitParentCommitIDs": ["f7721f8e085b6f1defaf9f7b29cc4f9e9abbdb7f"],
+        "ProjectPath": "git1a",
+        "VersionControlSystemInstance": "review-android-dev3.quicinc.com",
+        "VersionControlSystemProject": "tools/qswat/git1a",
+        "VersionControlSystemProjectShipStatus": null,
+        "VersionControlSystemReviewInstance": "review-android-dev3.quicinc.com",
+        "VersionControlSystemType": "Git"
+      }
+    ],
+    "FixReverted": false,
+    "FixStatus": "Complete"
+  }
+]
+```

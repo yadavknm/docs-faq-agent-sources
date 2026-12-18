@@ -1,0 +1,50 @@
+---
+title: Windows Implementation
+---
+
+# {frontmatter.title}
+
+This page describes how `coral.actions/run-as` is implemented on Windows hosts. For user-facing configuration details — syntax, prerequisites, and examples — see [Run-As Impersonation](../run-as-impersonation). For host setup and privilege configuration, see [Windows Impersonation Onboarding](../windows-impersonation-onboarding).
+
+## Overview
+
+Windows impersonation on Coral uses a sequence of standard Win32 security APIs to authenticate the target service account, set up their environment, run the job under that identity, and clean up. At a conceptual level:
+
+1. **Authenticate** the target service account using credentials from Vault.
+2. **Load the user profile** so the job has a properly initialized environment (`%USERPROFILE%`, registry `HKCU`, etc.).
+3. **Impersonate** the target user on the current thread.
+4. **Launch** the job process under the target identity.
+5. **Clean up** by reverting the impersonation and unloading the profile.
+
+## Win32 API Flow
+
+The implementation maps directly to the Microsoft-documented Win32 impersonation sequence:
+
+1. `LogonUserW` — authenticate using a batch-type logon (`LOGON32_LOGON_BATCH` / `LOGON32_LOGON_INTERACTIVE` depending on session type), producing a user token.
+2. `LoadUserProfileW` — load the target user's registry hive and profile directory.
+3. `ImpersonateLoggedOnUser` — switch the current thread's security context to the target user.
+4. `CreateProcessAsUserW` — launch the job process under the target identity, passing the user token.
+5. `RevertToSelf` — restore the thread's original security context after the process completes.
+6. `UnloadUserProfile` — unload the user's profile and release resources.
+
+## Relationship to CloudBees CD / ElectricCommander (EC)
+
+Coral's Windows impersonation uses the same standard Win32 API pattern that CloudBees CD (formerly ElectricCommander, or "EC") has used for years via `ecwrapper.exe`. Teams migrating Windows workloads from EC to Coral do **not** need to change their Windows host setup model — the underlying OS mechanism is identical.
+
+| Step | EC (`ecwrapper.exe`) | Coral (BaaS CLI `WindowsProcessLauncher.cs`) |
+|------|---------------------|-----------------------------------------------|
+| Authenticate | `LogonUserW` | `LogonUserW` |
+| Load profile | `LoadUserProfileW` | `LoadUserProfileW` |
+| Impersonate | `ImpersonateLoggedOnUser` | `ImpersonateLoggedOnUser` |
+| Launch | `CreateProcessAsUserW` | `CreateProcessAsUserW` |
+| Revert | `RevertToSelf` | `RevertToSelf` |
+| Unload | `UnloadUserProfile` | `UnloadUserProfile` |
+
+## Why `SeAssignPrimaryTokenPrivilege` is Required
+
+The `CreateProcessAsUserW` API (step 4 above) requires the calling process to hold the `SeAssignPrimaryTokenPrivilege` user right ("Replace a process-level token"). This is a **Microsoft requirement** of the Win32 API — it is not Coral-specific.
+
+> [!NOTE]
+> Windows hosts correctly onboarded for EC impersonation already have `SeAssignPrimaryTokenPrivilege` granted to the agent service account. These hosts will work for Coral with no additional privilege changes — only the Coral agent needs to be installed. Verify this by running `whoami /priv` in the Coral agent's session and confirming the privilege shows `Enabled`.
+
+For new hosts or hosts that were not previously used for impersonation, the privilege must be granted explicitly. See [Windows Impersonation Onboarding](../windows-impersonation-onboarding) for the full procedure.

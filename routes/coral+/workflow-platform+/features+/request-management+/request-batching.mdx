@@ -1,0 +1,150 @@
+---
+title: Request Batching
+---
+
+# {frontmatter.title}
+
+Coral supports **Request Batching** to process multiple requests in a single workflow run.
+
+Coral offers two ways to batch requests:
+
+- **Manual Batching** — Select and group requests yourself from the queued requests. This mode is enabled on all workflows by default.
+- **Automated Batching** — Configure your workflow to automatically batch requests when they are processed.
+
+---
+
+## Manual Batching
+
+Manual batching allows you to select queued requests and group them together as a single batch.
+
+### How to Batch Requests
+
+To batch requests:
+
+1. Navigate to your workflow
+2. Select the queued requests you want to batch together
+3. Click the **Batch** button from the bulk action menu
+4. Provide a name for your batch (optional)
+5. Confirm the batch creation
+
+**Note:** When you create a batch, any dependency requests are automatically included in the batch.
+
+![create-batch](../../../images/batching/CreateBatch.gif)
+
+### Viewing Batch
+
+After a batch is created, you can view the batch name in the following locations:
+
+- **Queued Requests**: The batch name is shown beside each queued request in a color-coded way, making it easy to identify which requests belong to the same batch.
+- **Info Panel**: The batch name is also displayed in the info panel for quick reference.
+
+![view-batch-queued-requests](../../../images/batching/ViewBatchInQueuedRequests.gif)
+
+- **Workflow Run Page**: The batch name is shown in the assessed changes section beside the request.
+
+![view-batch-workflow-run](../../../images/batching/ViewBatchInWorkflowRunPage.gif)
+
+### Unbatching Requests
+
+To unbatch requests:
+
+1. Select the requests you want to remove from the batch
+2. Click the **Unbatch** button from the bulk action menu, or select the **Unbatch** option from the request menu
+3. Confirm the unbatch action
+
+The selected requests will be removed from the batch.
+
+**Note:** If only one request remains in the batch after unbatching, the batch is automatically dissolved.
+
+![unbatch-request](../../../images/batching/UnBatchRequest.gif)
+
+### Overriding a Batch
+
+To override an existing batch, create a new batch with the same requests. The new batch will automatically replace the old one.
+
+![batch-override](../../../images/batching/BatchOverride.gif)
+
+---
+
+## Automated Batching
+
+Automated batching allows Coral to automatically group queued requests into batches when a request is processed, removing the need to manually create batches. The automated batch mode can be configured in the **Settings** tab of your workflow settings.
+
+**Note:** Advanced requests are not batched automatically. Only standard queued requests are eligible for automated batching.
+
+### Batch Dependents
+
+Select **Batch Dependents** to automatically batch a request together with its dependent requests.
+
+- When a request is processed, Coral identifies its dependent requests in the queue and groups them into a single batch. For example, if Request 1 depends on Request 2 and Request 2 depends on Request 3, when Request 3 is processed, Request 1 and Request 2 are automatically included in the same batch.
+- The batch name for this mode starts with **"DependentBatch"** (e.g., `DependentBatch_dfbhd`).
+
+![batch-dependents](../../../images/batching/BatchDependents.png)
+
+### Batch by Limit
+
+Select **Batch by Limit** to automatically batch a configured number of requests from the top of the queue.
+
+- After selecting this mode, specify the **batch limit** — the maximum number of requests to include in the batch.
+- Coral batches the top n requests from the queue (where n is the batch limit) and groups them into a batch.
+- **Dependency handling:** If a request in the top n has dependency requests that are not already in the top n, those dependency requests are automatically included in the batch. Dependency requests added this way **do not** count towards the batch limit.
+- The batch name for this mode starts with **"Batch"** (e.g., `Batch_dbhsd`).
+
+![batch-by-limit](../../../images/batching/BatchByLimit.png)
+
+#### Merge Conflict Detection
+
+With **Batch by Limit** mode, Coral automatically detects merge conflicts between Gerrit changes before batching. Each evaluation request's Gerrit change is checked against the branch tip and other changes in the batch to determine eligibility.
+
+The following scenarios describe how Coral handles different conflict situations:
+
+##### No conflicts between changes or tip
+
+When all changes in the batch are compatible with the branch tip and with each other, they merge cleanly and the batch is processed successfully. All requests (up to the batch limit) that are eligible for batching and have their Gerrit changes merge cleanly will be batched.
+
+![no-conflicts-clean-merge](../../../images/batching/BatchByLimitNoConflictsMerge.gif)
+
+##### Changes conflicting with batch
+
+When a request's Gerrit change conflicts with another change in the batch, the conflicting request is **skipped** in the current batch. Skipped requests **remain in the queue** and can be picked up by the next batch cycle.
+
+- Coral evaluates each change in order from the top of the queue
+- If a change conflicts with another change already in the batch, it is excluded from the current batch
+- The remaining non-conflicting changes proceed to merge
+- The skipped request stays in the queue at its current position for the next batch
+
+![changes-conflicting-with-batch](../../../images/batching/BatchByLimitConflictWithBatch.gif)
+
+##### Changes conflict with tip
+
+When a request's Gerrit change conflicts with the **branch tip** (current HEAD of the target branch), the request is **removed from the queue entirely** and Coral sets **Verified -1** on the Gerrit change.
+
+- Unlike inter-change conflicts, tip conflicts result in permanent removal from the queue
+- Coral posts **Verified -1** on the Gerrit change to notify the author
+- The author must resolve the merge conflict and resubmit the change
+- The remaining non-conflicting changes in the batch continue to merge normally
+
+![changes-conflict-with-tip](../../../images/batching/BatchByLimitConflictsWithTip.gif)
+
+> **Key Difference:** Inter-change conflicts cause the request to be _skipped_ (remains in queue for the next batch), while tip conflicts cause the request to be _removed_ (with Verified -1 set on the Gerrit change).
+
+### Viewing Automated Batches
+
+Automated batch names are visible in the workflow run page:
+
+- **Workflow Run Page** — The batch name is shown in the assessed changes section beside the request.
+- **Info Panel** — The batch name is displayed in the info panel as well.
+
+---
+
+## Exclude from Batching
+
+Manually queued requests including advanced requests can be marked as excluded from batching. Excluded requests are not eligible for either manual batching or automated batching.
+
+![exclude-from-batching-create-request](../../../images/batching/ExcludeFromBatchingCreateRequest.png)
+
+![exclude-from-batching-create-advanced-request](../../../images/batching/ExcludeFromBatchingCreateAdvancedRequest.png)
+
+Once excluded, the request will be processed individually and will not be grouped into any batch. Excluded requests display a **"No Batch"** badge in the queued requests section and beside the request on the workflow run page.
+
+![no-batch-request](../../../images/batching/NoBatchRequest.png)

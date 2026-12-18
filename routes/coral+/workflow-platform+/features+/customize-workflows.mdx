@@ -1,0 +1,14 @@
+---
+title: Customize Workflows
+---
+
+# {frontmatter.title}
+
+To use a custom workflow, create a YAML file that defines the workflow logic. Coral workflows follow the *GitHub Actions* syntax, so you can leverage familiar patterns. Please refer to [Coral Workflow Syntax](https://qswat.qualcomm.com/docs/Coral_Workflow/Syntax) for details. Please note that to use a workflow file from your GitHub repo, the Coral GitHub app must be installed in the repository containing the workflow template. The workflow template repository can be different from the source code repository.
+
+After creating a custom workflow template on your GitHub repo, you can provide the link to it in Coral and configure the workflow by providing the required inputs needed by the workflow.
+
+> [!NOTE]
+> Custom workflow templates can be defined only in GHEC - EMU (GitHub.com Enterprise-managed) currently.
+
+![workflow customization](../../images/customization-workflow.gif)

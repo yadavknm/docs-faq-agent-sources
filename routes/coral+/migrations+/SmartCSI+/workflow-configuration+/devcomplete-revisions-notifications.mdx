@@ -1,0 +1,28 @@
+---
+title: Devcomplete, Component Revision, and Notification Configuration
+---
+
+# {frontmatter.title}
+
+Whether a workflow run moves Change Tasks to devcomplete,
+submits Component revisions to ARIS, or notifies anyone beyond the workflow owners
+is controlled by a set of YAML configuration files
+in the
+[CSI configuration repo](https://github.com/qcom-eng-qswat/smart-csi-configuration).
+The workflow syncs the latest version of these files on every run,
+so any changes made to them take effect immediately on the next run,
+with no separate deploy or reload step required.
+
+These configuration files work alongside, but separately from,
+the "Enable Move CRs to Devcomplete step" and "Enable Submit Component Revisions step"
+[workflow inputs](./workflow-template-inputs).
+The inputs control whether the corresponding job is attempted at all,
+while the configuration files control whether that job's action
+actually occurs for a given Software Image/Software Component.
+Both the input must be enabled and a matching, enabled rule must exist
+in the relevant configuration file for the action to take place.
+
+For details on the configuration files themselves, their format,
+and the rules they support,
+see the README in the
+[CSI configuration repo](https://github.com/qcom-eng-qswat/smart-csi-configuration).

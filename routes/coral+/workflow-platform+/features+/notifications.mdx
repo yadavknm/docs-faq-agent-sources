@@ -1,0 +1,20 @@
+---
+title: Notifications
+---
+
+# {frontmatter.title}
+
+Notifications let you configure who receives workflow run status emails. You can notify individual users, qgroups, and optionally include the owners of the change that triggered the run.
+
+## Notification List
+
+The **Notification List** field accepts individual users or QGroups (distribution groups). All entries receive workflow status emails for every run associated with the workflow.
+
+![notifications](../../images/notifications.png)
+
+## Include Change Owner
+
+When the **Include Change Owner** checkbox is enabled, workflow status emails are also sent to the owner of the change that triggered the run — such as the author of the GitHub pull request or Gerrit change.
+
+> [!NOTE]
+> This option is useful when the change owner is not already in the Notification List and should be informed of the workflow result directly.

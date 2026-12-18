@@ -1,0 +1,520 @@
+---
+title: Gerrit Patch Set Lock
+---
+
+# {frontmatter.title}
+
+The Patch Set Lock feature automatically applies a "Patch-Set-Lock" label (+1) to Gerrit changes before they are evaluated. This prevents the patchsets from being modified during the evaluation process, ensuring consistency and preventing evaluation failures due to concurrent updates.
+
+---
+
+## Overview
+
+The **Patch Set Lock** feature automatically prevents Gerrit changes from being modified while Coral is evaluating them. This guide shows you how to configure and use this feature through the Coral UI.
+
+### Why Use It?
+
+- **Prevents evaluation failures** caused by code changes during a run
+- **Ensures accurate results** by keeping code frozen during evaluation
+- **Automatically managed** — locks are removed when evaluation completes
+
+### What Gets Locked
+
+- Only **Gerrit changes** (not GitHub pull requests)
+- Only changes included in an active evaluation
+- Locks show which workflow applied them
+
+---
+
+## Prerequisites
+
+Before enabling Patch Set Lock, your **Gerrit administrator** must configure:
+
+1. The `Patch-Set-Lock` label on your Gerrit project
+2. Permissions for the Coral service account to apply and remove this label
+
+> If you're unsure whether this is configured, try enabling the feature on a test workflow first. Check the logs or contact your Gerrit administrator if you encounter permission errors.
+
+---
+
+## Enabling Patch Set Lock in the UI
+
+### Step 1: Navigate to Your Workflow
+
+1. Go to **Organizations** → Select your organization → **Workflows**
+2. Select the workflow you want to configure
+3. Click **Edit Workflow**
+
+### Step 2: Open the Trigger Configuration
+
+1. Click on the **Triggers** tab (tab 3)
+2. Select your **Gerrit Task Schedule** trigger from the list
+3. The trigger configuration panel will open on the right side
+
+### Step 3: Enable Apply Patchset Lock
+
+In the trigger configuration panel, you'll see several options including:
+
+- **Task Name**
+- **Cron Schedule**
+- **Sources** (Repository selection)
+- **Apply Patchset Lock** toggle switch
+
+**To enable the feature:**
+
+1. Locate the **"Apply Patchset Lock"** toggle switch
+2. Click the toggle to turn it **ON** (it will turn blue/green when enabled)
+3. The toggle is usually located below the Sources section
+
+![Patch Set Lock Toggle](../../images/gerrit-patch-set-lock/trigger-toggle.png)
+
+### Step 4: Save Your Changes
+
+1. Click **OK** to save the trigger configuration
+2. Click **Submit** to save the workflow
+
+That's it! The feature is now enabled for both scheduled and on-demand evaluation requests on this workflow.
+
+---
+
+## Configuring Sources (Selective Locking)
+
+The **Sources** section determines which Gerrit repositories are monitored by this trigger. For **on-demand evaluation requests**, only changes from these configured sources will be locked.
+
+### Understanding the Sources Section
+
+In the trigger configuration panel:
+
+1. Look for the **Sources** section
+2. You'll see a list of repositories with checkboxes
+3. Each repository shows:
+   - Repository icon
+   - Repository path (e.g., `tools/gerrit/gts18@psl`)
+
+![Trigger Sources Configuration](../../images/gerrit-patch-set-lock/trigger-sources-configuration.png)
+
+
+### Important Notes
+
+- **For on-demand requests**: Only changes from **checked sources** are locked
+
+### Example
+
+If you have these sources configured:
+
+- ✓ `tools/gerrit/gts18@psl` (checked)
+- ☐ `tools/gerrit/gts2x@psl` (unchecked)
+
+**Result for on-demand requests:**
+
+- Changes from `gts18@psl` → **Locked**
+- Changes from `gts2x@psl` → **NOT locked** (but still evaluated)
+
+---
+
+## How It Works
+
+### When You Submit an Evaluation Request
+
+**For Scheduled Triggers:**
+
+1. The cron schedule triggers at the configured time
+2. Coral queries Gerrit for ready-to-evaluate changes
+3. If **Apply Patchset Lock** is enabled, Coral attempts to lock all changes
+4. If all locks succeed, the evaluation request is queued
+5. If any lock fails, the entire component is skipped (retried on next run)
+
+**For On-Demand Requests:**
+
+1. You manually trigger an evaluation via UI
+2. Coral checks if **Apply Patchset Lock** is enabled
+3. Coral checks if each change comes from a configured source (checked in Sources)
+4. Only changes from configured sources are locked
+5. If all locks succeed, you get a success response (HTTP 201)
+6. If any lock fails, all locks are rolled back and you get an error (HTTP 422)
+
+### Lock Flow
+
+```
+User submits request
+        |
+   Feature enabled?
+        |
+      YES
+        |
+   Lock all eligible changes
+        |
+    ┌───┴───┐
+All succeed   Any fails
+    |           |
+  Queue ER    Rollback all
+    |         Don't queue ER
+Evaluation        |
+  runs       Return error
+    |
+ Complete
+    |
+Unlock all
+```
+
+---
+
+## What Happens When Locks Are Applied
+
+### In Gerrit
+
+When Coral locks a patch set, you'll see in Gerrit:
+
+**Label Change:**
+
+```
+Patch-Set-Lock: +1
+```
+
+**Comment:**
+
+```
+Patchset locked by Coral workflow: your-workflow-name
+```
+
+**Effect:**
+
+- Developers cannot push new patch sets to the locked change
+- Gerrit will reject pushes with an error message
+- The change can still be viewed and reviewed
+
+### When Locks Are Removed
+
+Coral automatically removes locks when:
+
+- ✓ The workflow run completes (pass or fail)
+- ✓ The workflow fails to launch
+- ✓ You manually remove the queued request from the workflow page
+- ✓ A dependent request is removed
+
+**Unlock comment in Gerrit:**
+
+```
+Patchset unlocked by Coral workflow: your-workflow-name
+```
+
+---
+
+## Visual Indicators in Gerrit
+
+### Locked Change
+
+In Gerrit, a locked change will show:
+
+```
+┌─────────────────────────────────────────────────┐
+│ Change 12345, Patch Set 2                       │
+├─────────────────────────────────────────────────┤
+│ Labels:                                         │
+│   Code-Review: +2                               │
+│   Patch-Set-Lock: +1  ← Locked                  │
+│   Verified: +1                                  │
+├─────────────────────────────────────────────────┤
+│ Comments:                                       │
+│   Coral Service Account                         │
+│   Patchset locked by Coral workflow: my-wf      │
+└─────────────────────────────────────────────────┘
+```
+
+### Unlocked Change
+
+After evaluation completes:
+
+```
+┌─────────────────────────────────────────────────┐
+│ Change 12345, Patch Set 2                       │
+├─────────────────────────────────────────────────┤
+│ Labels:                                         │
+│   Code-Review: +2                               │
+│   Patch-Set-Lock: 0   ← Unlocked                │
+│   Verified: +1                                  │
+├─────────────────────────────────────────────────┤
+│ Comments:                                       │
+│   Coral Service Account                         │
+│   Patchset unlocked by Coral workflow: my-wf    │
+└─────────────────────────────────────────────────┘
+```
+
+---
+
+## Viewing Lock Status
+
+**To check if a change is locked:**
+
+1. Go to **Workflows** → Select your workflow
+2. On the workflow page, locate the **Queued Requests** section
+   - You'll see a list of queued requests with timestamps (e.g., "an hour ago by gerrit task schedule")
+   - Each request shows the associated change descriptions (e.g., c4, c1, c7)
+   - Requests are listed by ID (e.g., 22722, 22723)
+
+![Queued Requests Section](../../images/gerrit-patch-set-lock/queued-requests-section.png)
+
+3. Click on a specific queued request from the list to open its details
+4. Navigate to the **Changes** tab in the request details panel
+5. You'll see a list of all changes included in this request
+6. Click on any change link to open it directly in Gerrit
+7. In Gerrit, look for the **Patch-Set-Lock** label and comments
+
+**What to look for in Gerrit:**
+
+- **Patch-Set-Lock: +1** → Change is currently locked
+- **Patch-Set-Lock: 0** → Change is unlocked (or was never locked)
+- **Recent comment from Coral service account** with text like:
+  - "Patchset locked by Coral workflow: your-workflow-name" (when locked)
+  - "Patchset unlocked by Coral workflow: your-workflow-name" (after completion)
+
+---
+
+## Troubleshooting in the UI
+
+### Lock Not Being Applied
+
+**Symptoms:**
+
+- Changes don't show `Patch-Set-Lock: +1` in Gerrit
+- No lock-related comments from Coral
+
+**UI Checks:**
+
+1. ✓ Go to **Workflows** → **Edit Workflow** → **Triggers** tab
+2. ✓ Verify the **"Apply Patchset Lock"** toggle is ON (enabled)
+3. ✓ Verify the trigger itself is enabled (check the enabled toggle at the top)
+4. ✓ Confirm you're testing with a Gerrit change (not GitHub)
+5. ✓ Check that the repository is selected in the **Sources** section
+
+### Permission Errors
+
+**Symptoms:**
+
+- On-demand requests return HTTP 422 errors
+- Error message mentions "Permission denied"
+- Scheduled evaluations are skipped
+
+**Solution:**
+
+- Contact your **Gerrit administrator**
+- Request that they grant the Coral service account permission to set the `Patch-Set-Lock` label
+- Required permission: `label-Patch-Set-Lock = -1..+1`
+
+### Some Changes Not Being Locked (On-Demand)
+
+**Symptoms:**
+
+- Some changes in your request don't get the lock
+- No error is returned, but not all changes are locked
+
+**Explanation:**
+This is expected behavior for on-demand requests. Check the **Sources** configuration:
+
+1. Go to **Workflows** → **Edit Workflow** → **Triggers** tab
+2. Open your Gerrit Task Schedule trigger
+3. Scroll to the **Sources** section
+4. Verify which repositories are **checked**
+
+**Result:**
+
+- Changes from **checked sources** → Locked
+- Changes from **unchecked sources** → Not locked (but still evaluated)
+
+**To fix:**
+Check the repositories you want to include in locking.
+
+### Change Still Locked After Evaluation
+
+**Symptoms:**
+
+- Evaluation completed but `Patch-Set-Lock: +1` remains
+- Developer cannot push new patch sets
+
+**Possible Causes:**
+
+1. Unlock operation failed (check logs)
+2. Network connectivity issue during unlock
+3. Service account lost unlock permissions
+
+**Immediate Workaround:**
+
+- Manually remove the label in Gerrit (requires permission)
+- Or contact your workflow administrator
+
+**Prevention:**
+
+- Verify Coral service account has continuous access to Gerrit
+- Check Gerrit connectivity from Coral service
+
+---
+
+## Common Scenarios
+
+### Scenario 1: Enable Lock on Existing Workflow
+
+**Goal:** Add patch set locking to a workflow that's already running
+
+**Steps:**
+
+1. Navigate to your workflow in the UI
+2. Click **Edit Workflow** → **Triggers** tab
+3. Select your Gerrit Task Schedule trigger
+4. Turn ON the **"Apply Patchset Lock"** toggle
+5. Save the trigger and workflow
+6. Wait for the next scheduled trigger or submit a test evaluation request
+7. Check the **Queued Requests** section on the workflow page for the new request
+8. Verify in Gerrit that the lock appears on the changes
+
+**Expected Result:**
+
+- Next scheduled run will lock changes and appear in Queued Requests
+- On-demand requests will lock changes from configured sources
+- Changes show `Patch-Set-Lock: +1` in Gerrit during evaluation
+
+---
+
+### Scenario 2: Lock Only Specific Repositories
+
+**Goal:** Lock changes from some repositories but not others
+
+**Steps:**
+
+1. Navigate to your workflow → **Edit Workflow** → **Triggers** tab
+2. Select your Gerrit Task Schedule trigger
+3. Turn ON the **"Apply Patchset Lock"** toggle
+4. In the **Sources** section:
+   - Uncheck repositories you DON'T want locked
+   - Check repositories you DO want locked
+5. Save the configuration
+
+**Expected Result:**
+
+- Scheduled triggers: All returned changes are locked (sources don't filter)
+- On-demand requests: Only changes from checked sources are locked
+
+**Note:** For scheduled triggers, use Gerrit query filters in the task query if you need to exclude certain changes entirely.
+
+---
+
+### Scenario 3: Test Lock on Single Change
+
+**Goal:** Verify the feature works before rolling out broadly
+
+**Steps:**
+
+1. Create a test workflow or use a non-critical workflow
+2. Enable **"Apply Patchset Lock"** in the trigger
+3. Configure sources to include your test repository
+4. Submit an on-demand evaluation request for a single change via UI
+5. Check the **Queued Requests** section on the workflow page
+6. Immediately check Gerrit for the lock comment and label
+7. Wait for evaluation to complete
+8. Verify the lock was removed
+
+**Expected Result:**
+
+- Change shows `Patch-Set-Lock: +1` during evaluation
+- Change shows `Patch-Set-Lock: 0` after completion
+- Comments from Coral appear in Gerrit
+
+---
+
+### Scenario 4: Developer Cannot Push to Locked Change
+
+**Goal:** Understand what developers experience when trying to push to a locked change
+
+**What Happens:**
+
+1. Developer runs `git push`
+2. Gerrit rejects the push with an error similar to:
+   ```
+   remote: ERROR: change 12345 is locked (Patch-Set-Lock: +1)
+   ```
+3. Developer must wait until evaluation completes
+4. After unlock, developer can push normally
+
+**Resolution:**
+
+- Wait for evaluation to complete (locks are temporary)
+- Check the queued request status in the Coral UI
+- If urgent, contact workflow owner to remove the queued request from the workflow page (will unlock immediately)
+
+---
+
+### Scenario 5: Disable Lock on Workflow
+
+**Goal:** Turn off the locking feature
+
+**Steps:**
+
+1. Navigate to your workflow → **Edit Workflow** → **Triggers** tab
+2. Select your Gerrit Task Schedule trigger
+3. Turn OFF the **"Apply Patchset Lock"** toggle
+4. Save the configuration
+
+**Expected Result:**
+
+- Future evaluation requests will not lock changes
+- Existing locked changes (from active evaluations) remain locked until those evaluations complete
+- No retroactive unlocking occurs
+
+---
+
+## Quick Reference Card
+
+### Enabling the Feature
+
+| Step | Action                                          |
+| ---- | ----------------------------------------------- |
+| 1    | Workflows → Select workflow → Edit Workflow     |
+| 2    | Triggers tab (3)                                |
+| 3    | Select Gerrit Task Schedule trigger             |
+| 4    | Toggle **"Apply Patchset Lock"** to ON |
+| 5    | Click OK, then Save                             |
+
+### Configuring Sources
+
+| Step | Action                                       |
+| ---- | -------------------------------------------- |
+| 1    | Open trigger configuration panel             |
+| 2    | Scroll to **Sources** section                |
+| 3    | Check repositories to include in locking     |
+| 4    | Uncheck repositories to exclude from locking |
+
+### Viewing Lock Status
+
+| Step | Action                                              |
+| ---- | --------------------------------------------------- |
+| 1    | Workflows → Select workflow                         |
+| 2    | Locate **Queued Requests** section on workflow page |
+| 3    | Click on a request to open details                  |
+| 4    | Navigate to **Changes** tab                         |
+| 5    | Click on a change to open in Gerrit                 |
+| 6    | Check `Patch-Set-Lock` label in Gerrit              |
+
+### UI Elements Reference
+
+| UI Element                   | Location                             | Purpose                                 |
+| ---------------------------- | ------------------------------------ | --------------------------------------- |
+| Apply Patchset Lock | Trigger config panel → Below Sources | Enables/disables the feature            |
+| Sources                      | Trigger config panel → Mid-section   | Selects which repos to lock (on-demand) |
+| Repository checkboxes        | Sources section                      | Individual repo selection               |
+| Enabled toggle               | Top of trigger panel                 | Activates/deactivates entire trigger    |
+| Queued Requests              | Workflow page → Main section         | Shows all queued evaluation requests    |
+
+### When to Check Gerrit
+
+| Event                      | What to Check                             |
+| -------------------------- | ----------------------------------------- |
+| After queueing evaluation  | Look for `Patch-Set-Lock: +1` label       |
+| After evaluation completes | Verify `Patch-Set-Lock: 0` (removed)      |
+| After lock failure         | Check for "Permission denied" in comments |
+
+---
+
+## Need Help?
+
+- **Permission issues?** → Contact your Gerrit administrator
+- **Feature not working?** → Check the trigger configuration and logs
+- **Change stuck locked?** → Manually remove label in Gerrit or contact Coral admin

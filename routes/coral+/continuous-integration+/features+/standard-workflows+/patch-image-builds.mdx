@@ -1,0 +1,113 @@
+---
+title: Patch Builds
+---
+
+# Patch Builds
+
+The Patch Build workflow lets you generate CRM patch builds by applying targeted updates to an existing CRM build without modifying the Software Image mainline. This enables rapid validation and delivery of customer‑specific fixes. Coral provides a dedicated workflow template to support this process. This document walks you through the required setup and execution steps.
+
+> [!NOTE]
+> - If you only need to assemble a patch build from existing component revisions (no code changes), skip the "Create Patch Branch" section.
+> - Patch builds do not support the queuing of open, unmerged changes. When multiple open changes are queued, there is no guarantee that all changes will be synced to the workspace, and only the tip change may be applied. If an open change is not merged into the patch branch, subsequent CRM builds may not include those changes.
+
+## Create Patch Branch
+
+Create patch branches only when the required component revisions do not already exist and changes must be applied.
+
+### Branch Permissions
+
+Patch branches follow the naming convention `patch/<branch-name>`.
+
+Perform the following one‑time permissions setup on the base permission project:
+
+- Grant Integrators **Create Reference** permission on `refs/heads/patch/*`. If missing, email [ossi.tx](mailto:ossi.tx.qualcomm.com) (include project owner approval in the request).
+- Grant developers **Push** and **Submit** permissions on `refs/heads/patch/*` so they can push changes or submit changes on patch branches. This can be done by repository owners.
+
+![patch permissions](../../../images/patch-permissions.png)
+
+### Branch Setup
+
+For each component that needs a patch:
+
+1. Identify the base component revision on the QCI Image Assessment page.  
+![Pick Component Revision](../../../images/component-revision-identification.gif)
+2. Create a new branch in the component project from that revision.  
+![Create Patch Branch](../../../images/branch-creation.gif)
+
+## Create Patch Workflow
+
+To enable CI on a patch branch, create a Coral workflow using the workflow creation wizard: [go/createworkflow](https://go.qualcomm.com/createworkflow). This involves two main steps - Source specification and Workflow Template configuration.
+
+### Source Specification
+
+Patch workflows require two source definitions: the base Software Image source and one or more patch branch sources.
+
+1. **Add Software Image Source** 
+
+- Select Source Type: Software Image
+- Enter Software Image Name and Build Revision
+
+2. **Add Patch Branch Source (GitHub or Gerrit)**
+
+- Select Source Type: GitHub or Gerrit
+- Enter repository name
+- Enter the newly created patch branch
+- **Enable trigger on source**
+    - **Branch Update** trigger for Gerrit 
+    - **Push** trigger for GitHub
+- Repeat for each additional component with a patch branch
+
+![Add Patch Source](../../../images/patch-source-specification.gif)
+
+### Workflow Template Configuration
+
+Configure the workflow template:
+
+- Select the **CRM Patch Aggregated** workflow template.
+- Add build configurations for the required clients.
+  - Select the **CRM Patch Build** workflow template for builds.
+  - Add build settings for each configuration:
+    - Configuration Name: Build client name to be used for patch build
+    - Build Command: Command used in the base Image Build
+    - Build Container Image: Container image used in the base Image Build
+    - Software Image: Software Image used in the base CRM build
+
+![Configure Patch Aggregate Template](../../../images/workflow-template-patch.gif)
+  
+
+## Change Submission
+
+### Pushes on Patch Branch
+
+After a patch branch is created, push changes to the component repository (GitHub or Gerrit). When a change is pushed and automatic triggers are enabled, an request is automatically queued.
+
+### Cherry-pick Changes (Gerrit Only)
+
+Cherry-pick changes onto the patch branch from the Gerrit UI.
+
+![Cherry Pick Change on Patch Branch](../../../images/cherry-pick-change-patch.gif)
+
+## Configure Automatic Build Triggers
+
+Automatic triggers can be configured to queue requests when changes are pushed on patch branches.
+
+### Gerrit
+
+1. Configure webhooks. See [Gerrit Webhooks](../../getting-started/gerrit-webhook-configuration).
+2. Enable the **Branch Update** trigger in the Coral Workflow configuration.
+
+![branch update trigger](../../../images/branch-update-trigger.png)
+
+### GitHub
+
+1. Install the Coral GitHub App. See [GitHub Apps](../../getting-started/github-app-installation).
+2. Enable the **Push** trigger in the Coral Workflow Configuration.
+
+![push trigger](../../../images/github-push-trigger.png)
+
+## Manual Build Triggers
+
+Trigger builds manually from the workflow page.  
+![Create Workflow Run](../../../images/create-workflow-run.gif)
+
+Click the "Create Request" (or "+") button to manually queue a request. The build runs against the current tip of the patch branch.

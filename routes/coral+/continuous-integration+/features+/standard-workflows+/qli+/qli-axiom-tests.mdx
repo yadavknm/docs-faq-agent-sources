@@ -1,0 +1,130 @@
+---
+title: QLI Axiom Tests
+---
+
+# {frontmatter.title}
+
+
+## Summary
+
+The Axiom onboarding process for QLI repositories within the QSWAT framework facilitates automated testing of public build artifacts
+through a seamlessly integrated setup involving GitHub Actions, Coral CI workflows, and Axiom test orchestration.
+This cohesive pipeline ensures artifact validation, end-to-end traceability and consistency across Qualcomm’s CI infrastructure.
+
+The onboarding begins with installing and authorizing the Coral Public CI GitHub App,
+followed by creating an Axiom playlist and configuring a GitHub Action to upload test artifacts
+to a QCOM IT-managed S3 bucket. A Coral CI workflow is then defined using a custom YAML template,
+which specifies repository triggers and GitHub Check rules.
+Upon execution, the workflow runs a series of steps to validate the repository setup and
+ensure test data integrity.
+Upon completion, GitHub displays two checks: one for artifact upload and another for Axiom test execution,
+with direct links to detailed results for full traceability.
+
+
+## Steps to initiate Axiom Tests for QLI repositories.
+
+1. Install [Coral Public CI GitHub App](https://github.com/apps/coral-public-ci) in your Organization and in your Repository (Note: If you are not an owner of the organization, kindly ask the owners to approve your request to install the GitHub App or ask that they install the GitHub App directly).
+
+
+Click Configure
+
+![coral_public_ci](../../../../images/axiom_onboarding/coral_public_ci.png)
+
+Select the organization where you want to install the App
+
+![install_coral_public_ci](../../../../images/axiom_onboarding/install_coral_public_ci.png)
+
+Select whether the App needs to be installed in all repositories OR a subset of all the repositories
+
+![request_coral_public_ci](../../../../images/axiom_onboarding/request_coral_public_ci.png)
+
+2. Create an [Axiom](https://axiom.qualcomm.com/) Playlist and associate the playlist with an Axiom trigger which will be called when invoking the Axiom test.
+
+
+3. Create a GitHub Action Workflow. This workflow is expected to upload the artifacts to be tested into an S3 Bucket provisioned by QCOM IT.
+   The S3 path for the artifacts should follow: s3://\<bucket-name\>/\<org-name\>/\<repo-name\>/\<workflow-run-id\>-\<run-attempt\>/\<file-path\>
+
+- **bucket-name**: Name of the S3 Bucket provisioned by QCOM IT
+- **org-name**: GitHub organization name under which the repository is hosted
+- **repo-name**: GtiHub repository name
+- **workflow-run-id**: Workflow Run ID of the GitHub Action workflow using which artifact is uploaded to S3
+- **run-attempt**: Run attempt of the GitHub Action workflow using which artifact is uploaded to S3
+- **file-path**: The relative path of the zipped artifact file
+
+
+## Create QLI Workflow in Coral
+
+Use the [Create Workflow](http://go/createworkflow) button in Coral ([go/coral](http://go/coral)) and go through the setup wizard to create a Workflow.
+
+![create workflow button](../../../../images/create-workflow-button.png)
+
+
+## Workflow Details
+
+Specify the workflow name, description and owners. _Owners_ would have ability to update the workflow configurations and _Contributors_ can queue requests but cannot modify workflow configurations.
+![workflow creation details pane](../../../../images/workflow-creation-details.gif)
+
+
+## Sources, Triggers and Post-Actions
+
+Add sources and select GitHub and click Add
+
+
+![workflow_add_source.png](../../../../images/axiom_onboarding/workflow_add_source.png)
+
+
+Provide the Server, Repository, Branch and Workspace Path
+
+#### Setup Trigger
+
+- Toggle to the Triggers from the left sidebar and select "Pull Request" and turn on the enabled toggle
+
+
+- Select the "checkout" from the Sync Strategy dropdown
+
+
+- In the rules below add the rule by clicking on the "+" and then select "Checks"
+
+
+- Provide the Checks Run Name in the input field from the GitHub Action Workflow which pushes artifacts to S3 buckets.
+
+![workflow_trigger_details.png](../../../../images/axiom_onboarding/workflow_trigger_details.png)
+
+
+#### Post Actions
+Toggle to the Post-Actions from the left sidebar and enable the "Post back results" for writing back the Coral workflow output on the source event
+
+## Configure Workflow Template
+
+From the Workflow Template dropdown select "Custom"
+
+Use the [QLI Axiom Template](https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/qli/qli-axiom-download-test-template.yaml) to configure the Axiom Test Workflow Template and select Load
+
+
+##### Template Configuration Options
+
+For Axiom test options: [Axiom configurations](./general-build/axiom-integration#axiom-test-configuration-options)
+
+
+| **Field Name** | **Description** | **Requirement Status** |
+| :------------- | :-------------- | :---------------------- |
+| Workflow task timeout in minutes | Maximum time to wait for each workflow task in minutes. Default is 300 minutes. | _Required_ |
+| Is Test Gated | Enable this flag if the tests are gated. | _Required_ |
+| Enable Test | Enables test launch as part of the workflow. | _Required_ |
+| Axiom test timeout in seconds | Maximum time to wait for Axiom tests to be completed in seconds. | _Required_ |
+| Test Artifact type | Should be "Meta" for QLI use case. | _Required_ |
+| Meta Build Name | Name of the Meta build. | _Optional_ |
+| GitHub Workflow ID | ID of the GitHub Action workflow used to upload artifacts to S3. | _Required_ |
+| Download Site | Location of the Filer where the Artifacts are to be copied. | _Required_ |
+| Source S3 Bucket Root Path | Name of the S3 Bucket provisioned by QCOM IT - "s3://\<bucket-name\>". | _Required_ |
+| File Path | Path that contains artifacts file relative to S3 bucket. | _Required_ |
+| Unzip the artifacts | Enabled as the artifacts will be in tar.gz format. | _Required_ |
+| RoleName to be used for accessing S3 Location | AWS role name which the account can assume for accessing the S3 bucket. | _Required_ |
+| Account information to assume Role | AWS account login name for accessing the S3 bucket. | _Required_ |
+| Download Job timeout in minutes | Maximum time to wait for downloading the S3 artifacts in minutes. | _Required_ |
+
+
+## Review and Create Workflow
+
+Review the workflow definition and use the **Submit** button to create the Workflow
+![review workflow](../../../../images/review-workflow.png)

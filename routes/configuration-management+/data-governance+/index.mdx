@@ -1,0 +1,25 @@
+---
+title: Data Governance
+---
+
+# {frontmatter.title}
+
+**Data Governance** is the strategic framework of policies, processes, roles, and standards that ensures the availability, usability, integrity, and security of all product-related data throughout its lifecycle. It provides the necessary oversight to maintain a single, trusted source of truth for all product configurations across Qualcomm.
+
+Effective Data Governance is crucial in PCM because it directly impacts the accuracy, consistency, and reliability of the data used to design, build, and maintain Software Products.
+
+## Software Entities
+
+- Components inherit Data Governance rules from their Subsystem and Area (ownership lists, access control).
+- Images are hosted under a Subsystem and composed from Components, from which they inherit governance and approvals.
+- Products aggregate Images for delivery and release, and PCM Taxonomy provides the organizational context and ownership ties needed for releases.
+
+## Access
+
+- Ownership and Approvals
+  - Area and Subsystem Leads/Admin Lists control updates (e.g., adding a Subsystem, changing Functionality metadata, etc.).
+  - Image-level flags (e.g., Managed Status, CR Approval Scheme) intersect with Taxonomy to enforce approvals.
+  - Component-level flags (e.g., Managed Status, Admin List) intersect with Taxonomy to control behaviors, such as transitioning Change Tracking states.
+
+- Access Control
+  - Component and Image ownership lists drive CI and integration operations and notifications.

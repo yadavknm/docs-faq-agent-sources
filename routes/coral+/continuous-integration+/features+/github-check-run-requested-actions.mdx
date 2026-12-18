@@ -1,0 +1,50 @@
+---
+title: Retry a Coral Evaluation from a GitHub Check Run
+---
+import githubReRequestActionVideo from "./images/github-re-request-action/example-github-re-request-action.mp4";
+
+# {frontmatter.title}
+
+Use **Rerun all** on a Coral check run to create a new Coral evaluation for the commit that check ran against. This is different from GitHub's built-in **Re-run jobs** button, which restarts GitHub jobs.
+
+## Availability
+
+Coral shows **Rerun all** action when a workflow run ends in any of these terminal state **Failed**, **Error**, or **Aborted**.
+
+## How to Request a Retry
+
+1. In GitHub, open the commit or pull request and find the check run created by Coral.
+2. Select **Rerun all** action on the GitHub check run.
+3. In Coral, open the workflow run and look for the new evaluation request. See [Request and Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs) for more information about requests and runs.
+
+## What Happens
+
+When you select the action, Coral uses the workflow run and the check run's repository, branch, and commit to find the evaluation request and source that produced it. Coral queues a retry only when a match is found. If it finds no match, it does not queue a retry.
+
+Coral creates **one new evaluation request** for the exact commit from the check run. The new request uses the workflow and source settings associated with the original request, keeps its build mode, priority, dispatch mode, sync strategy, and **Save Config on Success** setting, and is marked **Retry**.
+
+Only the request associated with the selected check run is retried; Coral does not separately requeue other requests in that workflow run. To choose and requeue requests manually in Coral, see [Requeue Evaluation Requests](/coral/continuous-integration/features/requeue-evaluation-requests).
+
+## Duplicate Actions
+
+Coral recognizes duplicate deliveries of the same action. It will not add another retry for the same check run while a retry is queued, locked, or processing.
+
+## Troubleshooting
+
+If selecting the action does not produce a new request:
+
+- Confirm the check run ended in **Failed**, **Error**, or **Aborted**; Coral only shows **Rerun all** action in GitHub check run for those outcomes.
+- Confirm the check run's repository, branch, and commit match one request in the Coral workflow run.
+- Check whether a retry for that check run is already queued or processing.
+- Review the workflow run and its requests in Coral. If no new request appears, contact your Coral administrator with the check-run link and commit SHA.
+
+## Video Walkthrough
+
+
+<video
+  controls
+  preload="metadata"
+  aria-label="Example of requesting a GitHub check run again from GitHub"
+>
+  <source src={githubReRequestActionVideo} type="video/mp4" />
+</video>

@@ -1,0 +1,25 @@
+---
+title: Static Analysis
+---
+# {frontmatter.title}
+
+## Configuration
+
+Coral supports **Incremental Static Analysis** as part of the standard _Build_ workflow template.
+To enable this feature, open the workflow configuration by clicking the gear button in the **Template** section of the Workflow Configuration Wizard. Then, locate and configure the **SA Tool** and **SA Project** settings.
+
+Currently, the supported tools for Static Analysis are:
+
+- **Klocwork**
+- **Parasoft**
+
+![setup](../../../../images/static-analysis/sa-configuration.gif)
+
+## Results
+
+For Workflows with Incremental Static Analysis enabled, **Workflow Runs** page would show **Static Analysis** results in the **Output** section.
+
+> [!NOTE]
+> Static Analysis scans will only be executed for workflow runs with change evaluations.
+
+![result](../../../../images/static-analysis/sa-results.gif)

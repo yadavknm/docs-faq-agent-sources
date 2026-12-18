@@ -1,0 +1,24 @@
+---
+title: Automatic Update Configuration
+---
+
+# {frontmatter.title}
+
+Automatic Reference Build Updates and automatic composition updates are
+controlled by YAML files in the
+[CSI configuration repo](https://github.com/qcom-eng-qswat/smart-csi-configuration).
+The repository source and the paths to the two configuration files are set by
+the Coral deployment. See the repository README for the current file paths and
+complete configuration reference.
+
+Changes to these files are picked up when Coral processes the next relevant
+approved-build or composition-change event. No separate Coral deployment or
+reload is required.
+
+The configuration supports defaults and image-name rules for both automatic
+reference build updates and automatic composition updates. Rules can enable or
+disable the corresponding update for matching images. The reference build
+configuration also controls which builders are trusted and whether build
+commands or container images are updated. For the complete list of supported
+fields, rule behavior, and current examples, see the
+[CSI configuration repo](https://github.com/qcom-eng-qswat/smart-csi-configuration).

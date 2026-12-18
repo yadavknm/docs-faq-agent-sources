@@ -1,0 +1,1194 @@
+---
+title: coral-resource CLI Reference
+id: coral-resource-cli-reference
+---
+
+# Coral Resource CLI: Manage Resources in the Coral BaaS Platform
+
+## Coral Resource CLI Binary Locations
+
+The Coral Resource CLI executable (`coral-resource` on Linux; `coral-resource.exe` on Windows) is copied from the site-specific filer. Use the matching filer share or Linux host path below. Paths are shown without an environment subdirectory.
+
+| Sites | Filer share | Linux host filer path |
+|---|---|---|
+| San Diego, Las Vegas | `\\snowcone\baas\` | `/prj/qct/baas/` |
+| Hyderabad | `\\crmhyd\baas\` | `/prj/qct/hyd/baas/` |
+| Bangalore | `\\stellar\baas\` | `/prj/qct/blr/baas/` |
+
+The `coral-resource` CLI is used to register hosts, inspect resource records, update instance configuration, apply bulk changes, and repair previously registered hosts in the Coral BaaS platform. This reference consolidates the current command behavior and includes support for Customer Controlled Environments (CCE), multi-organization access, selective doctor stage execution, and the cleanup infrastructure stage.
+
+**Scope:** Resource lifecycle management in Coral BaaS — registration, updates, bulk apply workflows, repair operations, and operational notes for Linux and Windows hosts.
+
+---
+
+## Overview
+
+The CLI enables you to:
+
+- Retrieve resource information from the Coral BaaS platform
+- Search resource instances using filters, sorting, pagination, and selected output fields
+- Register new resources with the Coral BaaS platform
+- Update individual resource configurations
+- Apply bulk configuration updates across multiple resources
+- Diagnose and repair host setup without full re-registration
+
+**Version:** 1.8.2
+
+---
+
+## Global Behavior
+
+### Global Options
+
+| Option | Description |
+|---|---|
+| `--verbose` | Enable detailed debug logging |
+| `--help` | Display help for the command |
+
+### Help System
+
+```bash
+./coral-resource --help
+./coral-resource get --help
+./coral-resource search --help
+./coral-resource register --help
+./coral-resource doctor --help
+./coral-resource update --help
+./coral-resource apply --help
+```
+
+> On Windows, use `.\coral-resource.exe` instead of `./coral-resource`. When passing JSON on Windows, ensure the payload is escaped correctly. See the labels examples under [register](#3-register) and [update](#4-update).
+
+### Exit Codes
+
+| Code | Meaning | Description |
+|---|---|---|
+| `0` | Success | Command completed successfully |
+| `1` | Error | Command failed due to validation or runtime error |
+
+### Authentication and Organization Validation
+
+All commands authenticate with the Coral Organization API to validate access permissions. The CLI validates that you have access to the specified organization.
+
+Supported environments:
+
+| Value | Environment |
+|---|---|
+| `dev` | Development |
+| `stg` | Staging |
+| `prd` | Production (default) |
+
+---
+
+## Coral Resource CLI 1.8.0: CCE Support
+
+Version 1.8.0 adds support for registering, configuring, and maintaining Coral Resource hosts in Customer Controlled Environments (CCE). The CLI detects CCE hosts from MDB, applies CCE-specific provisioning and security settings, and configures Jenkins agents to use WebSocket transport. Both `register` and `doctor` support CCE hosts on Linux and Windows.
+
+### CCE host detection and MDB requirements
+
+The CLI uses the MDB command-line tool to collect host metadata. MDB must be installed, available in `PATH`, and reachable through the corporate network or VPN before running `register` or `doctor`.
+
+The following MDB properties are required:
+
+| MDB property | Purpose |
+|---|---|
+| `site` | Identifies the host location and supports filer/share resolution. |
+| `site_local` | Determines whether the host is CCE or Qualnet. |
+| `os_system` | Determines the platform, such as Windows or Linux. |
+| `os_distribution` | Identifies the operating-system distribution for registration and setup. |
+
+CCE is identified when `site_local` is one of the following values. Matching is case-insensitive:
+
+- `wolf`
+- `falcon`
+- `crane`
+- `lion`
+
+`site_local` is especially important. If it is missing or incorrect, the host may be classified as Qualnet and receive the wrong duty package, storage paths, certificate permissions, and Jenkins configuration.
+
+Architecture, IP address, and memory are detected locally by the CLI. For `register` to succeed, all required MDB properties must be present and valid. `doctor` performs the same metadata discovery and also requires the host to already have a registered Coral Resource instance.
+
+### CCE-specific provisioning
+
+CCE hosts are treated as network-isolated environments:
+
+- Linux hosts use the CCE duty package, `coral.cce.op.server.setup`.
+- CCE Linux hosts use the flat NFS filer layout without a Qualnet site prefix.
+- Fluent Bit is installed from a pre-staged `.deb` package on the filer. If automatic resolution is not available, provide the package with `--fluent-bit-deb-path`.
+- Windows CCE hosts do not attempt Internet downloads for required tools such as `curl.exe`; required tools must be available from the filer.
+- CCE-specific certificate access groups are applied:
+
+  | Environment | Cert access group |
+  |---|---|
+  | Production | `access.sw.qswat.bi.coral.baas.wf.cce.prd` |
+  | Development and staging | `access.sw.qswat.bi.coral.baas.wf.cce.np` |
+
+### Jenkins integration
+
+CCE Jenkins agents use WebSocket transport. No JNLP tunnel is required, and CCE hosts do not switch to JNLP based on the general Jenkins transport setting.
+
+The CLI obtains the assigned Jenkins controllers from the Resource API and resolves the applicable CCE account and region settings. Backend configuration must provide:
+
+- Jenkins controller metadata with the CCE containment label.
+- The controller base URL, provider, cloud account, and region.
+- A CCE-scoped Jenkins transport setting of `websocket`, using `JenkinsAgentTransport` or the supported compatibility setting.
+
+During registration, the assigned controller list is persisted for the host. During `doctor`, the CLI retrieves the host's registered instances and reconstructs the assigned controller list before repairing Jenkins services.
+
+If no controllers are assigned, registration and the remaining doctor stages can continue, but Jenkins hookup is skipped. The host will not execute jobs until controllers are assigned.
+
+### Doctor and health-check improvements
+
+The CCE-aware `doctor` command can repair:
+
+- CCE duty and baseline provisioning.
+- Certificate installation and rotation.
+- Jenkins controller registration and WebSocket agent services.
+- Fluent Bit configuration.
+- Workspace cleanup services.
+- System labels and host metadata.
+- Jenkins service and connectivity health.
+
+Health checks verify the expected controller roster, agent count, configured transport, and observed network connection. Jenkins services are recreated when their controller URL or transport configuration changes.
+
+## Commands
+
+### 1. `get`
+
+Retrieve resource information from the Coral BaaS platform. Useful for inspecting current configuration, verifying resource existence, and checking state before making changes.
+
+```bash
+./coral-resource get [options]
+```
+
+#### Required Options
+
+| Option | Description |
+|---|---|
+| `--name <value>` | Resource name to retrieve |
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--environment <dev\|stg\|prd>` | Target environment; defaults to `prd` |
+| `--verbose` | Enable detailed debug logging |
+
+#### Examples
+
+```bash
+./coral-resource get \
+  --name myhost.qualcomm.com
+```
+
+```bash
+./coral-resource get \
+  --name myhost \
+  --environment stg
+```
+
+```bash
+./coral-resource get \
+  --name myhost \
+  --verbose
+```
+
+#### Output
+
+Returns JSON containing resource details including identity, organization, configuration settings, labels, active state, and platform metadata. The `latestComments` property contains comments for all attributes of the resource.
+
+```json
+{
+  "instanceId": "host",
+  "ip": "00.0.00.106",
+  "memory": 31,
+  "size": 10,
+  "maximumConcurrentJobs": 10,
+  "site": "sandiego",
+  "platformType": "Linux",
+  "architecture": "AMD64",
+  "containment": "Qualnet",
+  "operatingSystem": "Ubuntu Linux 20.04",
+  "application": "Coral-CI",
+  "organizationId": "weljhgvhwfjhsvebdcjlhwvelhfb",
+  "isActive": true,
+  "hostName": "hostname",
+  "labels": [
+    {
+      "type": "Custom",
+      "name": "purpose",
+      "values": ["testing-pool"]
+    }
+  ],
+  "description": "Updated values",
+  "latestComments": [
+    {
+      "attributeName": "IsActive",
+      "comment": "Disabled for maintenance",
+      "commentedBy": "user",
+      "commentedOn": "2026-09-16T10:20:33.483Z"
+    },
+    {
+      "attributeName": "Description",
+      "comment": "Updated values",
+      "commentedBy": "user",
+      "commentedOn": "2026-09-16T10:20:33.483Z"
+    }
+  ]
+}
+```
+
+`get` retrieves resource details by name and does not require an `--organization` option. Its output includes comments for all attributes.
+
+---
+
+### 2. `search`
+
+Search resource instances in an organization and environment. Use `--filter` to narrow the results, or omit it to return all instances visible in the organization.
+
+```bash
+./coral-resource search [options]
+```
+
+#### Required Options
+
+| Option | Description |
+|---|---|
+| `--organization` | Organization to search within |
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--environment` | Target API environment; defaults to `prd` |
+| `--filter` | One comma-separated filter expression |
+| `--fields` | Comma-separated output fields to project |
+| `--output-file` | Write JSON output to a file and create missing parent directories |
+| `--page` | Page number for paginated results |
+| `--page-size` | Number of results per page; default `20`, maximum `5000` |
+| `--sort-by` | Field to sort results by |
+| `--sort-order` | Sort direction: `Asc` or `Desc` |
+| `--verbose` | Enable verbose logging |
+
+#### Quick User Guide
+
+Start the CLI from the directory containing the binary:
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV
+```
+
+Replace `YOUR_ORG` and `YOUR_ENV` with real values.
+
+##### Basic Search Examples
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'hostName:Equals:myhost.qualcomm.com'
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isActive:Equals:true'
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isHealthy:Equals:true'
+```
+
+##### Label Searches
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'labels.site:Equals:SanDiego'
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'labels.provider:Equals:Qualcomm'
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'labels.operatingSystem:Includes:Ubuntu'
+```
+
+##### Multiple Filters
+
+Multiple filter clauses are combined with AND:
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isActive:Equals:true,isHealthy:Equals:true'
+```
+
+This returns resources that are both active and healthy.
+
+Multiple values for one field are combined with OR:
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'labels.site:Equals:[SanDiego,Bangalore]'
+```
+
+This returns resources located in SanDiego or Bangalore.
+
+Supported operators are `Equals`, `Prefix`, `Suffix`, and `Includes`. Filter fields and operators are case-insensitive. Label filters use the `labels.<name>` form.
+
+##### Select Specific Output Fields
+
+```bash
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isActive:Equals:true' --fields hostname
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isActive:Equals:true' --fields hostname,provider,site
+./coral-resource search --organization YOUR_ORG --environment YOUR_ENV --filter 'isActive:Equals:true' --fields hostname,comments
+```
+
+Available fields include `hostname`, `instanceid`, `comments` (alias `latestComments`), `labels`, `host`, `runner`, `provider`, `site`, `platformType`, `architecture`, `operatingSystem`, `containment`, `controller`, `application`, and `purpose`. Label fields may also be written with the `labels.` prefix, such as `labels.provider`.
+
+Without `--fields`, search returns the complete response. The `comments` field includes comments for all attributes of each matching instance. `get` also includes comments for all attributes of the requested resource.
+
+##### Search Usage Rules
+
+- Always use `./coral-resource` when running the binary from the current directory.
+- Replace `YOUR_ORG` and `YOUR_ENV` with real values.
+- Quote the complete `--filter` value with single quotes.
+- Keep each copy-and-paste example on one line. Search results may be formatted across multiple lines.
+
+##### Common Search Problems
+
+| Symptom | Cause and resolution |
+|---|---|
+| `Ambiguous input redirect` | Angle-bracket placeholders were typed literally. Replace them with actual values, for example `--organization baas --environment prd`. |
+| `./coral-resource: No match` | The shell interpreted square brackets as a filename pattern. Put the complete filter in single quotes. |
+| A `?` prompt appears | The command was split across lines using a line-continuation character. Press `Ctrl+C`, then use one line or ensure the continuation character is the final character on the line. |
+| `Permission denied` | The binary is not executable. For a shared installation, ask an administrator to run `chmod 755 /prj/qct/baas/smurakon/coral-resource`. |
+| `Command not found` | Use `./coral-resource` instead of `coral-resource`. |
+| `No instances found` | The command succeeded, but no resources matched. Remove filters or verify the organization, environment, hostname, and label values. |
+
+---
+
+### 3. `register`
+
+Register a new resource in the Coral BaaS platform. Makes a host Coral-compliant and registers it with the platform. Supports both configuration files and CLI options — when both are provided, CLI options override config file values.
+
+**Precedence:** CLI flags > Config file > Defaults
+
+```bash
+./coral-resource register [options]
+```
+
+#### Required Options
+
+| Option | Description |
+|---|---|
+| `--organization <value>` | Organization the resource belongs to |
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--name <value>` | Resource alias name (defaults to host FQDN) |
+| `--maximum-concurrent-jobs <value>` | Maximum concurrent jobs; default `5` |
+| `--disk-size-in-gb <value>` | Size in GB; auto-calculated if omitted |
+| `--description <value>` | Instance description; default `"Host Registration"` |
+| `--environment <dev\|stg\|prd>` | Target environment; default `prd` |
+| `--labels <json>` | Labels as JSON array |
+| `--enable-multi-org-access` | Sets `isMultiOrgAccessEnabled` to `true` |
+| `--disable-multi-org-access` | Sets `isMultiOrgAccessEnabled` to `false` |
+| `--fluent-bit-deb-path <path>` | Path to a pre-staged Fluent Bit `.deb` package, primarily for CCE hosts |
+| `-f, --config-file <path>` | Path to JSON configuration file |
+| `--verbose` | Enable verbose logging |
+
+> **Validation:** `--enable-multi-org-access` and `--disable-multi-org-access` are mutually exclusive. Passing both causes the CLI to error and exit.
+
+#### Disk Size
+
+If `--disk-size-in-gb` is not provided, the CLI automatically calculates it:
+
+- If the remaining 20% after taking 80% is greater than 50 GB → uses `available − 50 GB`
+- Otherwise → uses 80% of available disk space
+
+Disk path is `/local/mnt/workspace` on Linux or `E:` on Windows. If provided manually, the value must not exceed 90% of available disk space.
+
+#### Configuration File Format
+
+```json
+{
+  "name": "myhost",
+  "organization": "test",
+  "environment": "prd",
+  "diskSizeInGb": 100,
+  "maximumConcurrentJobs": 5,
+  "description": "Production host for testing",
+  "isMultiOrgAccessEnabled": true,
+  "labels": [
+    {
+      "name": "team",
+      "values": ["platform"]
+    }
+  ]
+}
+```
+
+#### Examples
+
+```bash
+# Linux
+./coral-resource register \
+  --name myhost \
+  --organization test \
+  --environment prd \
+  --labels '[{"name":"purpose","values":["team-purpose"]}]'
+```
+
+```powershell
+# Windows PowerShell
+.\coral-resource.exe register `
+  --name myhost `
+  --organization test `
+  --environment prd `
+  --labels '[{\"name\":\"purpose\",\"values\":[\"team-purpose\"]}]'
+```
+
+```bash
+# Register with a config file
+./coral-resource register \
+  --name myhost \
+  --organization test \
+  -f config.json
+
+# Register with multi-org access enabled
+./coral-resource register \
+  --name myhost \
+  --organization baas-yellow \
+  --enable-multi-org-access
+
+# Register a CCE host with an explicitly supplied Fluent Bit package
+./coral-resource register \
+  --name myhost \
+  --organization test \
+  --fluent-bit-deb-path /path/to/fluent-bit.deb
+
+# Config file with environment override
+./coral-resource register \
+  --name myhost \
+  --organization test \
+  -f config.json \
+  --environment dev
+
+# Verbose output
+./coral-resource register \
+  --name myhost \
+  --organization test \
+  --verbose
+```
+
+---
+
+### 4. `update`
+
+Update a single resource instance using CLI flags. Only the fields you specify are updated; all other fields remain unchanged. At least one update field (beyond the required `--comment`) must be provided.
+
+```bash
+./coral-resource update [options]
+```
+
+#### Required Options
+
+| Option | Description |
+|---|---|
+| `--name <value>` | Resource to update |
+| `--comment <value>` | Comment explaining the change (stored in audit log) |
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--environment <dev\|stg\|prd>` | Target environment; default `prd` |
+| `--description <value>` | Update instance description |
+| `--is-active <true\|false>` | Update active status |
+| `--labels <json>` | Labels object as JSON string |
+| `--disk-size-in-gb <number>` | Update resource size in GB |
+| `--maximum-concurrent-jobs <number>` | Update maximum concurrent jobs |
+| `--enable-multi-org-access` | Sets `isMultiOrgAccessEnabled` to `true` |
+| `--disable-multi-org-access` | Sets `isMultiOrgAccessEnabled` to `false` |
+| `--verbose` | Display detailed debug output |
+
+> **Validation:** `--enable-multi-org-access` and `--disable-multi-org-access` are mutually exclusive.
+
+#### Labels Format
+
+```json
+{
+  "addLabels": [
+    { "name": "team", "values": ["platform"] }
+  ],
+  "deleteLabels": [
+    { "name": "team", "values": ["legacy"] }
+  ],
+  "updateLabels": [
+    { "name": "region", "values": ["us-west"] }
+  ]
+}
+```
+
+#### Examples
+
+```bash
+# Update description
+./coral-resource update \
+  --name myhost.qualcomm.com \
+  --description "Updated capacity" \
+  --comment "Scaling up for release"
+
+# Update capacity settings
+./coral-resource update \
+  --name myhost.qualcomm.com \
+  --maximum-concurrent-jobs 15 \
+  --disk-size-in-gb 500 \
+  --comment "Increasing capacity"
+
+# Enable / disable multi-org access
+./coral-resource update \
+  --name myhost \
+  --comment "Enable multi-org" \
+  --enable-multi-org-access
+
+./coral-resource update \
+  --name myhost \
+  --comment "Disable multi-org" \
+  --disable-multi-org-access
+
+# Take offline for maintenance
+./coral-resource update \
+  --name myhost.qualcomm.com \
+  --is-active false \
+  --comment "Taking offline for maintenance"
+```
+
+```bash
+# Linux — update labels
+./coral-resource update \
+  --name myhost.qualcomm.com \
+  --labels '{"addLabels":[{"name":"purpose","values":["waas"]}],"deleteLabels":[{"name":"team","values":["platform"]}]}' \
+  --comment "Relabeling for production"
+```
+
+```powershell
+# Windows PowerShell — update labels
+.\coral-resource update `
+  --name myhost.qualcomm.com `
+  --labels '{\"addLabels\":[{\"name\":\"purpose\",\"values\":[\"waas\", \"crm\"]}],\"deleteLabels\":[{\"name\":\"team\",\"values\":[\"platform\"]}]}' `
+  --comment "Relabeling for production"
+```
+
+```bash
+# Re-enable with verbose output
+./coral-resource update \
+  --name myhost.qualcomm.com \
+  --is-active true \
+  --comment "Re-enabling host" \
+  --verbose
+```
+
+---
+
+### 5. `apply`
+
+Apply declarative configuration updates from a JSON file to one or more resource instances. This is the primary command for bulk updates. Only the fields specified in the config file are updated.
+
+**Precedence:** CLI flags > Instance-level config > Top-level config > Defaults
+
+```bash
+./coral-resource apply [options]
+```
+
+#### Required Options
+
+| Option | Description |
+|---|---|
+| `-f, --file <path>` | Path to JSON configuration file |
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--organization <value>` | Organization override for all instances |
+| `--environment <dev\|stg\|prd>` | Target environment override for all instances |
+| `--comment <value>` | Comment override for all instances |
+| `--verbose` | Display detailed debug output |
+
+#### Single-Resource Config File Format
+
+```json
+{
+  "name": "myhost.qualcomm.com",
+  "organization": "test",
+  "environment": "prd",
+  "description": "Updated description",
+  "isActive": true,
+  "isMultiOrgAccessEnabled": true,
+  "comment": "Reason for update",
+  "diskSizeInGb": 100,
+  "maximumConcurrentJobs": 5,
+  "labels": {
+    "addLabels": [
+      { "name": "purpose", "values": ["waas"] }
+    ],
+    "deleteLabels": [
+      { "name": "team", "values": ["legacy"] }
+    ]
+  }
+}
+```
+
+#### Bulk Config File Format
+
+Top-level fields act as defaults for all instances. Instance-level values override top-level defaults.
+
+```json
+{
+  "organization": "test",
+  "environment": "stg",
+  "comment": "Bulk maintenance update",
+  "instances": [
+    {
+      "name": "qa-host-01.qualcomm.com",
+      "description": "QA host updated"
+    },
+    {
+      "name": "dev-host-02.qualcomm.com",
+      "isActive": false,
+      "comment": "Taking offline for maintenance"
+    },
+    {
+      "name": "prod-host-03.qualcomm.com",
+      "maximumConcurrentJobs": 10,
+      "diskSizeInGb": 200,
+      "isMultiOrgAccessEnabled": true
+    }
+  ]
+}
+```
+
+> For `apply`, multi-org access is configured per instance using `isMultiOrgAccessEnabled` inside the `instances[]` array or single-resource config body. There are no dedicated CLI toggle flags on `apply`.
+
+#### Examples
+
+```bash
+./coral-resource apply -f config.json
+./coral-resource apply -f bulkUpdate.json
+
+# Override organization for all instances
+./coral-resource apply \
+  -f bulkUpdate.json \
+  --organization myorg
+
+# Override comment
+./coral-resource apply \
+  -f labels-update.json \
+  --comment "Emergency relabeling"
+
+# Override environment
+./coral-resource apply \
+  -f config.json \
+  --environment stg
+
+# Verbose output
+./coral-resource apply \
+  -f bulkUpdate.json \
+  --verbose
+```
+
+---
+
+### 6. `doctor`
+
+Version 1.8.0 adds CCE-aware host detection, provisioning, Jenkins integration, and health checks. It also retains the selective `cert` and `duty` repair stages introduced in version 1.6.0.
+
+Re-runs host setup and repair stages without requiring full re-registration. Intended for partially broken hosts, post-maintenance recovery, or selective reconfiguration. By default, all nine stages run.
+
+```bash
+./coral-resource doctor [options]
+```
+
+> No `--name` is required — `doctor` reads the hostname already registered on the machine.
+
+#### Optional Options
+
+| Option | Description |
+|---|---|
+| `--environment <dev\|stg\|prd>` | Target environment; default `prd` |
+| `--include <stages>` | Comma-separated list of stages to run; only these execute |
+| `--exclude <stages>` | Comma-separated list of stages to skip; all others execute |
+| `--dry-run` | Preview the repair plan without applying any mutating operations (see [Dry-Run Mode](#dry-run-mode)) |
+| `--fluent-bit-deb-path <path>` | Path to a pre-staged Fluent Bit `.deb` package when repairing a CCE host |
+| `--verbose` | Enable detailed debug logging |
+
+> **Validation:** `--include` and `--exclude` are mutually exclusive.
+
+#### Available Stages
+
+| Stage | What it does |
+|---|---|
+| `setup` | Re-runs folder structure, permissions, and services setup. Does **not** touch the mTLS cert (see `cert`) |
+| `cert` | Fetches and installs the mTLS client certificate, applies the environment- and containment-specific access group, and leaves all other host state untouched. See [Cert Stage](#cert-stage) |
+| `duty` | Force-refreshes the host's Qualnet or CCE duty membership. Linux-only. Also invoked automatically as a preflight during `register` on fresh hosts. See [Duty Stage](#duty-stage) |
+| `register-jenkins` | Re-registers the host as a Jenkins node |
+| `jenkins-hookup` | Re-connects the host to its assigned Jenkins controllers. CCE hosts use WebSocket and have their controller roster reconstructed from registered instances; other hosts detect and correct transport and retry-policy drift — see [Jenkins Agent Transport and Retry Policy](#jenkins-agent-transport-and-retry-policy) |
+| `fluent-bit` | Re-configures the Fluent Bit log collection agent |
+| `cleanup` | Installs or repairs the workspace cleanup daemon |
+| `health-check` | Runs health checks to verify host readiness |
+| `update-system-labels` | Updates system labels on the registered host from MDB and local architecture data |
+
+#### Behavior Notes
+
+- No `--name` is required; `doctor` reads the hostname already registered on the machine.
+- Passing all nine stages to `--include` is equivalent to running `doctor` with no stage filter.
+- Selective stage execution reduces runtime and lowers the risk of unnecessarily touching already healthy setup components.
+- `cert` and `duty` can be run independently with `doctor --include cert` or `doctor --include duty`.
+- CCE hosts are detected from MDB during every `doctor` run; the host must already have a registered Coral Resource instance.
+- If a CCE host has no assigned Jenkins controllers, `doctor` repairs the remaining selected stages and skips Jenkins hookup.
+- `update-system-labels` is doctor-only and never runs during `register`.
+- `update-system-labels` is health-check independent and can be included, excluded, or dry-run safely.
+
+#### Dry-Run Mode
+
+`--dry-run` previews what `doctor` would do on the host without applying any changes. Use it to validate configuration, preview a repair plan, or verify stage inclusion/exclusion before a real run.
+
+Behavior:
+
+- **No mutating operations run.** Every command that would create, modify, or delete state is printed instead as `[DRY RUN] Would run: <cmd>` or `[DRY RUN] Would write: <description>`.
+- **Read-only checks still execute.** Sudo access is verified, environment/config is loaded, and the `health-check` stage runs normally so its report reflects real host state.
+- Fully composable with `--include`, `--exclude`, `--environment`, and `--verbose`.
+- Available on both Linux and Windows hosts.
+
+Each stage in the final report is annotated:
+
+| Marker | Meaning |
+|---|---|
+| ○ Dry-run (no mutations applied) | Stage was planned and previewed |
+| ⊗ Stage not in inclusion list / ⊗ Stage in exclusion list | Stage skipped by filter |
+| ✓ Executed | Only for `health-check` (read-only) |
+
+#### Examples
+
+```bash
+# Run all stages
+./coral-resource doctor
+
+# Run a single stage
+./coral-resource doctor --include setup
+./coral-resource doctor --include cleanup
+
+# Rotate the mTLS client certificate (recommended surgical workflow)
+./coral-resource doctor --include cert --environment prd
+
+# Refresh duty membership after fleet-management package changes (Linux only)
+./coral-resource doctor --include duty --environment prd
+
+# Repair CCE duty and Fluent Bit from a supplied package
+./coral-resource doctor \
+  --include duty,fluent-bit \
+  --fluent-bit-deb-path /path/to/fluent-bit.deb
+
+# Rotate cert AND refresh duty in one pass
+./coral-resource doctor --include cert,duty --environment prd
+
+# Run multiple specific stages
+./coral-resource doctor --include setup,cleanup
+./coral-resource doctor --include register-jenkins,jenkins-hookup
+
+# Run all stages except one
+./coral-resource doctor --exclude health-check
+./coral-resource doctor --exclude cert
+./coral-resource doctor --exclude setup,fluent-bit
+
+# Target non-default environment
+./coral-resource doctor --include fluent-bit --environment stg
+
+# Preview the full repair plan without applying changes
+./coral-resource doctor --dry-run
+
+# Preview a filtered plan
+./coral-resource doctor --dry-run --include setup,cert
+./coral-resource doctor --dry-run --exclude health-check
+
+# Preview with verbose output
+./coral-resource doctor --dry-run --verbose
+
+# Update system labels only
+./coral-resource doctor --include update-system-labels
+
+# Preview system label update without making changes
+./coral-resource doctor --include update-system-labels --dry-run
+
+# Skip system labels in a full doctor pass
+./coral-resource doctor --exclude update-system-labels
+```
+
+---
+
+## Feature Reference
+
+### Multi-Org Support
+
+`isMultiOrgAccessEnabled` controls whether a registered host instance can accept jobs from multiple organizations beyond its own. This value is stored on the instance record in BaaS.
+
+| Command | How it is set |
+|---|---|
+| `register` | `--enable-multi-org-access` or `--disable-multi-org-access` |
+| `update` | `--enable-multi-org-access` or `--disable-multi-org-access` |
+| `apply` | Set `isMultiOrgAccessEnabled` per instance in the config file |
+
+**Best practice:** Use explicit enable/disable flags during registration when host-sharing expectations are already known. Use `apply` when rolling the setting out across multiple hosts declaratively.
+
+---
+
+### Cleanup Infrastructure
+
+The cleanup infrastructure installs a self-updating workspace cleanup daemon on a host. Every 10 minutes, a bootstrap script fetches the latest cleanup script version from the BaaS Config API and executes it, allowing cleanup behavior to be updated fleet-wide without re-running the CLI on each host.
+
+The cleanup stage runs automatically during `register` and `doctor`, and can also be run selectively:
+
+```bash
+./coral-resource doctor --include cleanup
+```
+
+#### Linux Implementation
+
+Uses a systemd service and timer named `coral-cleanup`. Runs as the current (non-root) user.
+
+| Artifact | Path |
+|---|---|
+| Bootstrap script | `/local/mnt/workspace/coral/scripts/cleanup/bootstrap.sh` |
+| Common utilities | `/local/mnt/workspace/coral/scripts/cleanup/common.sh` |
+| Environment file | `/local/mnt/workspace/coral/scripts/cleanup/.env` |
+| Systemd service | `/etc/systemd/system/coral-cleanup.service` |
+| Systemd timer | `/etc/systemd/system/coral-cleanup.timer` |
+| Logs | `/local/mnt/workspace/coral/logs/services/coral-cleanup/cleanup.log` |
+
+**Schedule:** Every 10 minutes with up to 3 minutes of randomized jitter.
+
+```bash
+sudo systemctl status coral-cleanup.timer
+sudo systemctl list-timers coral-cleanup*
+sudo journalctl -u coral-cleanup.service
+sudo systemctl start coral-cleanup.service
+```
+
+**Log rotation:** Configured via `/etc/logrotate.d/coral-cleanup` — daily rotation, 3 retained rotations, 100 MB max per file.
+
+#### Windows Implementation
+
+Uses a Scheduled Task named `CoralCleanup`. Runs as `NT AUTHORITY\SYSTEM`. Requires an elevated PowerShell session for operational management.
+
+| Artifact | Path |
+|---|---|
+| Bootstrap script | `E:\coral\scripts\cleanup\bootstrap.ps1` |
+| Common utilities | `E:\coral\scripts\cleanup\common.ps1` |
+| Environment file | `E:\coral\scripts\cleanup\.env` |
+| Logs | `E:\coral\logs\services\CoralCleanup\cleanup.log` |
+
+**Schedule:** Every 10 minutes. Concurrent runs are skipped (`MultipleInstances: IgnoreNew`).
+
+```powershell
+Get-ScheduledTask -TaskName 'CoralCleanup'
+Get-ScheduledTaskInfo -TaskName 'CoralCleanup'
+Start-ScheduledTask -TaskName 'CoralCleanup'
+Get-Content 'E:\coral\logs\services\CoralCleanup\cleanup.log' -Tail 50
+```
+
+**Log rotation:** A separate `CoralCleanupLogRotation` scheduled task runs daily at 02:00, rotates files over 100 MB, and purges archives older than 3 days.
+
+#### Idempotency
+
+Re-running cleanup setup is safe on both Linux and Windows. The setup logic compares SHA-256 hashes before deciding whether to update or reinstall.
+
+| Condition | Action |
+|---|---|
+| Nothing changed | Skip and exit immediately |
+| Only env file changed | Update env file only; no service or task restart |
+| Only bootstrap changed | Replace bootstrap only; no service or task restart |
+| Both env and bootstrap changed | Update both; no service or task restart |
+| Setup script itself changed | Perform full reinstall |
+
+---
+
+### Cert and Duty Stages
+
+Version 1.6.0 introduced two doctor stages that can be run on their own, without repeating the full host registration. In version 1.8.0, both stages are CCE-aware.
+
+```bash
+./coral-resource doctor --include cert
+./coral-resource doctor --include duty
+```
+
+#### Cert Stage
+
+The `cert` doctor stage handles mTLS client certificate installation as a dedicated, surgical operation. It was added in CLI 1.6.0 so that the cert can be installed or rotated without repeating full host registration.
+
+**What it does:**
+
+- Fetches the current mTLS client cert from the BaaS Configuration secrets API.
+- Installs it to both:
+  - `/etc/ssl/private/cert-qswat-bi-waas.pem`
+  - `/local/mnt/workspace/coral/certificate/<env>/cert-qswat-bi-waas.pem`
+- Applies environment- and containment-specific access group ownership (see table below).
+- Leaves all other host state untouched — no re-registration, no duty refresh, no Jenkins reconfigure, no Fluent Bit restart.
+
+**Recommended rotation workflow:**
+
+```bash
+./coral-resource doctor --include cert --environment <env>
+```
+
+**Environment- and containment-specific cert access group.** Cert files are owned by a dedicated access group, separate from the general `BaaSGroupPermissions` group that continues to own CLI binaries and Jenkins directories. The CLI selects the group from MDB containment and `--environment`:
+
+| Host type and environment | Cert access group |
+|---|---|
+| Qualnet `prd` | `access.sw.qswat.bi.coral.baas.wf.qualnet.prd` |
+| Qualnet `dev`, `stg` | `access.sw.qswat.bi.coral.baas.wf.qualnet.np` |
+| CCE `prd` | `access.sw.qswat.bi.coral.baas.wf.cce.prd` |
+| CCE `dev`, `stg` | `access.sw.qswat.bi.coral.baas.wf.cce.np` |
+
+Cert access can be granted or revoked independently of general on-prem tree access.
+
+> **Ops action required:** ensure the appropriate access group is provisioned in AD/LDAP on every target host before running `doctor --include cert`. If the group is not resolvable, the cert still installs (as `root:root 0660`) with a loud warning — non-root services will not be able to read it until Ops provisions the group.
+
+#### Duty Stage
+
+The `duty` doctor stage refreshes the host's duty membership. Qualnet hosts use `sc.qualnet.op.pkgs`; CCE Linux hosts use `coral.cce.op.server.setup`. Use it when the underlying fleet-management package content changes or an existing host falls out of compliance:
+
+```bash
+./coral-resource doctor --include duty --environment <env>
+```
+
+**Key behaviors:**
+
+- **Linux-only.**
+- Force-refreshes the applicable duty membership without re-running `setup`, without rotating the cert, and without re-registering the host.
+- On truly fresh hosts, `duty` is also invoked automatically during `register` as a preflight step — no separate command needed for first-time provisioning.
+
+---
+
+### Update System Labels
+
+The `update-system-labels` doctor stage bulk-updates system label fields for all instances registered under the current host in a single PATCH call. It reads host metadata from MDB and system info to construct the payload.
+
+**Endpoint:** `PATCH /api/resource/instances/{provider}/hostname/{hostname}/systemLabels`
+
+**Payload fields:**
+
+| Field | Source |
+|---|---|
+| `site` | MDB site property |
+| `platformType` | MDB os_system |
+| `architecture` | os.arch() |
+| `containment` | MDB site_local |
+| `operatingSystem` | MDB os_distribution |
+| `application` | Hardcoded `Coral-CI` |
+
+**Key behaviors:**
+
+- **Doctor-only** — system labels are never updated during `register`. Initial values are set at registration from host info; this stage handles corrections post-registration.
+- **Health-check independent** — runs regardless of health-check outcome. System labels are metadata and do not depend on host health.
+- **Dry-run safe** — with `--dry-run`, the PATCH URL and payload are printed but no API call is made.
+- **Idempotent** — safe to run multiple times; repeated calls with the same values are a no-op on the backend.
+- **Retry behavior** — retries up to 3 times on failure with a 20-second sleep between attempts.
+- **Platform support** — available on both Linux and Windows hosts.
+
+```bash
+# Update system labels only
+./coral-resource doctor --include update-system-labels
+
+# Preview without making changes
+./coral-resource doctor --include update-system-labels --dry-run
+
+# Run as part of a full doctor pass
+./coral-resource doctor
+
+# Skip system labels in a full doctor pass
+./coral-resource doctor --exclude update-system-labels
+```
+
+---
+
+## Configuration Precedence
+
+### For `register`
+
+```
+CLI flags > Config file > Defaults
+```
+
+```bash
+# config.json has environment: "staging"
+./coral-resource register -f config.json --environment prd
+# Result: uses "prd"
+```
+
+### For `apply`
+
+```
+CLI flags > Instance-level config > Top-level config > Defaults
+```
+
+```json
+{
+  "organization": "test",
+  "environment": "staging",
+  "instances": [
+    {
+      "name": "host1",
+      "environment": "dev"
+    }
+  ]
+}
+```
+
+```bash
+./coral-resource apply -f config.json --environment prd
+# Result: all instances use "prd"
+```
+
+---
+
+## Error Handling and Troubleshooting
+
+### Common Errors
+
+**Missing required option**
+```
+Error: Missing required option --name
+  --name is required for all resource commands.
+  Usage:
+    ./coral-resource update --name <resource> --organization <org> --comment <comment> [options]
+  Run ./coral-resource update --help for more information.
+```
+
+**Invalid JSON**
+```
+Error: Invalid JSON for --labels option.
+Parse error: Unexpected token } in JSON at position 45
+Expected format: '{"addLabels":[{"name":"purpose","values":["waas"]}]}'
+```
+
+**Permission denied**
+```
+Error: Permission denied for organization "MPSS"
+  You do not have permission to access resources in organization "MPSS".
+  Your account (john.doe) may not have the required permissions.
+  Contact your organization admin to request access.
+```
+
+**Missing update field**
+```
+Error: At least one update field must be provided
+  The update command requires:
+    - --comment (REQUIRED)
+    - At least one of: --description, --is-active, --labels, --disk-size-in-gb,
+      --maximum-concurrent-jobs, --enable-multi-org-access, --disable-multi-org-access
+  Run coral-resource update --help for examples.
+```
+
+**Resource not found**
+```
+Error: Resource "unknown-host.qualcomm.com" not found
+  No resource with this name exists in organization "MPSS".
+  Verify the resource name and organization are correct.
+```
+
+**Mutually exclusive flags**
+```
+Error: --enable-multi-org-access and --disable-multi-org-access cannot be used together
+  Choose exactly one flag when explicitly changing multi-org access.
+  Remove one of the flags and run the command again.
+```
+
+```
+Error: --include and --exclude cannot be used together
+  Doctor stage filters are mutually exclusive.
+  Use one filter mode or omit both to run all stages.
+```
+
+### Troubleshooting
+
+| Symptom | Resolution |
+|---|---|
+| Organization validation failed | Verify the organization name, confirm you have access, and ensure you are using the correct `--environment` |
+| No changes detected | Informational only — the resource is already in the requested state |
+| Invalid JSON for labels | Use single quotes around the full JSON string and double quotes inside the payload |
+| Cleanup not running | Check the Linux systemd timer or Windows scheduled task status, then inspect the cleanup log |
+| Doctor changed too much | Re-run with `--include` or `--exclude` to limit repair scope to the affected subsystems |
+
+---
+
+## Version History
+
+### 1.8.2 (Current)
+
+- Linux Qualnet and Linux CCE hosts now resolve the Jenkins service username from the configuration database instead of AWS Secrets Manager. Windows hosts continue to resolve the Jenkins service username from AWS Secrets Manager.
+
+### 1.8.1
+
+- Updated `get` to return `latestComments` entries for all attributes of the requested resource.
+
+### 1.8.0
+
+- Added CCE host detection from MDB using `site`, `site_local`, `os_system`, and `os_distribution`.
+- Added CCE-specific duty packages, flat NFS filer layout, pre-staged Fluent Bit package support, Windows offline-tool handling, and CCE certificate access groups.
+- Added CCE Jenkins integration with assigned-controller persistence/reconstruction and WebSocket-only agent transport.
+- Added CCE-aware doctor repair and health checks for controller roster, agent count, transport, and observed connectivity.
+
+### 1.7.0
+
+- Added the `search` verb for filtering, sorting, paginating, and projecting resource instance results.
+- Search output preserves the API's `latestComments` entries for all attributes of every matching instance and supports `comments`/`latestComments` as projected output fields.
+- Increased the maximum `search --page-size` value from `100` to `5000`.
+
+### 1.6.1
+
+- Added `--controller-labels` support for selecting Jenkins controllers using JSON label selectors.
+- Registration now sends `controllerLabelSelectors` to the API and connects the host only to matching controllers.
+
+### 1.6.0
+
+- Added standalone `cert` and `duty` doctor stages that can be run without repeating full host registration.
+- `cert` installs or rotates the mTLS client certificate for BaaS API access and can refresh expiring or updated certificates with `doctor --include cert`.
+- `duty` provisions the host baseline, including the Coral workspace and Java 21, and can re-provision drifted host baseline state with `doctor --include duty`.
+
+### 1.4.1
+
+- Qualnet hosts connect to Jenkins via WebSocket by default; JNLP4-connect is an opt-in transport controlled by the `JenkinsAgentTransport` Config API setting. CCE hosts always use WebSocket.
+- Jenkins agent service restarts are bounded to 5 attempts, 1 hour apart, on both Linux (`StartLimitBurst` + `-noReconnectAfter`) and Windows (WinSW `<onfailure>` chain + `-noReconnectAfter`). Previously the agent retried indefinitely.
+- `jenkins-hookup` now detects and corrects transport and retry-policy drift on every `doctor` run.
+
+#### Jenkins Agent Transport and Retry Policy
+
+**Transport.** Qualnet agents connect over **WebSocket by default**. JNLP4-connect can be enabled for Qualnet hosts via a BaaS Config API setting (`JenkinsAgentTransport`) — there is no CLI flag to select it locally, and any unrecognized value falls back to `websocket`. CCE agents always use WebSocket and do not use a JNLP tunnel. For Qualnet hosts using JNLP, the tunnel target is derived from the controller's base URL (`<controller>-jnlp.<zone>:5000` by convention); the suffix and port are independently overridable via Config API settings (`JenkinsJnlpAliasSuffix`, `JenkinsJnlpPort`).
+
+`jenkins-hookup` detects transport drift on every run — if the running agent service doesn't match the currently configured transport, the affected service is stopped, reconfigured, and restarted. This applies in both directions (WebSocket → JNLP and JNLP → WebSocket) and briefly disconnects the agent while it happens.
+
+**Retry policy.** Agent service restarts are bounded to **5 attempts, 1 hour apart**, then the service stops retrying:
+
+| Platform | Mechanism |
+|---|---|
+| Linux | systemd `Restart=always` + `StartLimitBurst=5` on the unit; `agent.jar` is passed `-noReconnectAfter 30s` so each attempt bails quickly instead of retrying internally forever |
+| Windows | WinSW config with 4× `<onfailure action="restart" delay="1 hour"/>` followed by a terminating `<onfailure action="none"/>`; same `-noReconnectAfter 30s` bound on the agent process |
+
+`jenkins-hookup` (Linux) and the equivalent Windows service-creation logic detect retry-policy drift the same way as transport drift — a service missing the current `StartLimitBurst`/`<onfailure>` configuration is reconfigured on the next `doctor` run.
+
+**Operational consequence:** after roughly 5 failed hourly attempts, the agent service stays `Stopped`/failed until manually restarted or until a subsequent `doctor` run repairs it — it does not reconnect automatically once the controller recovers. This is intentional (replacing indefinite retry), not a bug.
+
+### 1.3.1
+
+- Added the `update-system-labels` doctor stage for updating host system labels through `PATCH /api/resource/instances/{provider}/hostname/{hostname}/systemLabels`.
+- Added doctor CLI examples for `--include`, `--exclude`, and `--dry-run` with `update-system-labels`.
+- System label updates are doctor-only, health-check independent, dry-run safe, idempotent, retried 3 times with a 20-second sleep, and supported on Linux and Windows.
+
+### 1.2.0
+
+- Introducing `doctor --dry-run` flag.
+
+### 1.1.0
+
+- Introducing multiOrgAccess support for instances (`--enable-multi-org-access`, `--disable-multi-org-access`).
+- Introducing Doctor selective stage runs feature (`--include`, `--exclude`).
+- Introducing Cleanup Infra for expired/inactive workspaces under a host.
+
+### 1.0.0
+
+- Initial release
+- `register` command with organization validation
+- `update` command with diff display
+- `apply` command with bulk update support
+- Multi-environment support (`dev`, `stg`, `prd`)
+- Configuration file support with CLI overrides
+
+---
+
+## Support
+
+For issues, questions, or feature requests, contact the Coral BaaS platform team at `coralhelp@qti.qualcomm.com`.

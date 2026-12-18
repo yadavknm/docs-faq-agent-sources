@@ -1,0 +1,18 @@
+---
+title: Resource Management
+---
+
+# {frontmatter.title}
+
+Resource Management covers the lifecycle of Coral build hosts — from initial onboarding through maintenance and eventual decommissioning. This section is intended for IT engineers and operators who provision, operate, and retire hosts that execute Coral workflows.
+
+## What's in this section
+
+- **[IT Playbook](./it-playbook)** — Step-by-step operational runbook for onboarding, maintaining, and decommissioning Coral build hosts using the `coral-resource` CLI. Includes prerequisites, happy-path commands, error signatures, and BaaS escalation rules.
+- **[Resource Allocation Process](./resource-allocation)** — Explains how Phase 1 evaluates, ranks, groups, and reserves build hosts, including physical disk usage and per-workflow ranking overrides.
+
+## Key Concepts
+
+Coral separates the **host** (the physical or virtual machine) from the **instance** (sometimes called a **runner**). A single host can carry multiple instances — each owned by a different Coral organization — so the same hardware can serve multiple app teams without re-provisioning. Host-level setup (mTLS certificate, filer mounts, Jenkins agent stack, Fluent Bit) is installed once; per-instance configuration (labels, concurrent-workflow caps, pool membership) is tracked independently.
+
+See the [IT Playbook](./it-playbook) for the full onboarding and operations runbook.

@@ -1,0 +1,53 @@
+---
+title: Evaluation Request On Demand
+---
+
+# {frontmatter.title}
+
+Evaluation requests of your workflow can be created through the Coral UI
+independent of change lists submitted to any of the sources of your workflow.
+From your workflow's page, click "Create Request".
+
+![Queue Evaluation Request](./images/queue_eval_request.png)
+
+Here you will have the option to specify a set
+of change lists that you would like evaluated.
+Select the server with the change list on it,
+the change list number,
+and the
+[conflict resolving strategy](https://help.perforce.com/helix-core/server-apps/cmdref/current/Content/P4Guide/yours-theirs-or-merge.html)
+for each change you want to be evaluated.
+Sources for which you do not provide a specific change list
+will be evaluated at the latest revision,
+unless the source was configured with a specific revision.
+
+![Evaluation Request on Demand](./images/evaluation_request_changes.png)
+
+## Perforce Server Triggers
+
+Evaluation requests can also be triggered by change lists.
+Coral listens for change lists submitted under the //commercial depot path,
+so if you configure your workflow with a source and trigger under these depots,
+an evaluation request will automatically be queued for the workflow
+when a change list is submitted under that source's depot path.
+
+> [!NOTE]
+> It is important to note that if your component is _not_ under //commercial,
+> Coral will not be notified of change lists and will not queue evaluation requests.
+> If you have components stored elsewhere,
+> you will have to manually queue an evaluation request after updating the component
+> or wait for changes to a component under //commercial
+> to trigger an evaluation request for the workflow.
+
+By default, change lists will trigger evaluation requests on workflows in
+the production Coral environment.
+However, you can explicitly specify whether you want a change list to be
+processed in production or uat by attaching the jobs
+"CoralPrd" or "CoralUat" respectively to the change list.
+Triggers are enabled by default for all sources at workflow bring up,
+although you can
+[configure them manually](./workflow-configuration/sources-and-triggers)
+as well.
+
+Evaluation requests queued by a trigger will always evaluate
+the latest revision of all sources.

@@ -1,0 +1,72 @@
+---
+title: Resource Allocation Process
+id: resource-allocation
+---
+
+# Resource Allocation Process
+
+When a job requests an on-premises workspace, the system selects a host that matches the job's compute requirements and has the needed capacity. It first filters out hosts that are offline, lack a free concurrent-job slot, have insufficient memory capacity, or—when the workspace requires host storage—do not have enough free space. It then ranks the remaining hosts using the selected allocation strategy and reserves the best available host. If capacity changes before the reservation is made, the system tries the next host in the ranked list.
+
+The allocation strategies below apply to on-premises host selection. If a workflow does not specify a strategy, the default is `WeightedScoring`.
+
+## Allocation strategies
+
+### WeightedScoring
+
+This is the default strategy. It scores eligible hosts relative to the current candidate pool using these factors:
+
+| Default priority | Factor | What it measures |
+|---:|---|---|
+| 1 | `Executors` | Free concurrent-job slots; more free slots score higher |
+| 2 | `Recency` | Time since the host was last used; less recently used hosts score higher |
+| 3 | `Memory` | Host memory capacity, compared with other eligible hosts |
+| 4 | `PhysicalFreeSpace` | Free storage, conservatively accounting for both workspace reservations and observed disk usage |
+| 5 | `WorkspaceCount` | Existing workspaces on the host; fewer score higher |
+
+The default order assigns weights of 50%, 25%, 12.5%, 7.5%, and 5%, respectively. Hosts with similar total scores are grouped into the same ranking band, and the order within a band is randomized to avoid repeatedly favoring one nearly equivalent host.
+
+### AbsolutePriority
+
+This strategy compares hosts one factor at a time in the configured order. The first factor decides the ranking when hosts differ on it; later factors break ties. For example, with `[Memory, Executors]`, memory is considered first and free job slots are considered only when memory is equal.
+
+### SpreadAcrossWorkspaceGroup
+
+This strategy first prefers eligible hosts with fewer existing workspaces in the same label group. Hosts tied on group count are ranked using an inner strategy: `WeightedScoring` by default, or `AbsolutePriority` when configured. If every eligible host already has a workspace in the group, allocation wraps around and chooses according to the inner ranking; spreading alone will not prevent allocation.
+
+Group membership is based on the `workspace-labels` selectors in the template. Every selector must match an existing workspace (AND across selectors); when a selector lists multiple values, matching any one of those values is sufficient. Only non-expired workspaces that match the complete set of selectors are counted, including matching workspaces from other workflow runs. If no existing workspace matches, all eligible hosts have the same group count and the inner strategy ranks them. Concurrent placement requests for the same group are coordinated. Existing workspaces are not moved when a new allocation is made.
+
+If `WorkspaceCount` is included in `factor-order`, it can still influence the inner ranking when group counts are tied. It is not an additional priority ahead of the configured inner strategy.
+
+## Coral template contract
+
+Add an optional `distribution-strategy` under `runs-on.coral.actions/resource.compute`. For `SpreadAcrossWorkspaceGroup`, add grouping selectors (workspace labels) in `distribution-strategy.workspace-labels`. Each selector uses the same `name` and `values` shape as workspace labels.
+
+```yaml
+runs-on:
+  coral.actions/resource:
+    compute:
+      distribution-strategy:
+        name: SpreadAcrossWorkspaceGroup
+        workspace-labels:
+          - name: project
+            values: [camera]
+          - name: branch
+            values: [main]
+        attributes:
+          inner-strategy: AbsolutePriority
+          factor-order: [Memory, Executors]
+```
+
+### Which settings to include
+
+| Setting | Required? | Applies to / default |
+|---|---|---|
+| `distribution-strategy` | No | If omitted, allocation uses `WeightedScoring`. |
+| `distribution-strategy.name` | No | `WeightedScoring` (default), `AbsolutePriority`, or `SpreadAcrossWorkspaceGroup`. |
+| `distribution-strategy.workspace-labels` | Required for `SpreadAcrossWorkspaceGroup`; omit for the other strategies. | Must contain at least one selector. Each selector uses `name` and `values`. |
+| `distribution-strategy.attributes.inner-strategy` | No; only used with `SpreadAcrossWorkspaceGroup`. | `WeightedScoring` (default) or `AbsolutePriority`; omit for `WeightedScoring` and `AbsolutePriority` parent strategies. |
+| `distribution-strategy.attributes.factor-order` | No | Optional ranking order for `WeightedScoring` or `AbsolutePriority`; for `SpreadAcrossWorkspaceGroup`, it orders factors used by the inner strategy. |
+
+For `WeightedScoring` or `AbsolutePriority`, do not include `workspace-labels` or `inner-strategy`; add `factor-order` only when you want to customize the ranking order. For `SpreadAcrossWorkspaceGroup`, `workspace-labels` is required, while `inner-strategy` and `factor-order` are optional.
+
+Supported factor names are `Executors`, `Recency`, `Memory`, `PhysicalFreeSpace`, and `WorkspaceCount`. Factors listed first move to the front of the order; any omitted factors follow the built-in order. For `WeightedScoring`, position determines each factor's weight. For `AbsolutePriority`, factors are compared in order. If `factor-order` is omitted or unrecognized, the built-in order is used. A spread strategy without `workspace-labels`, or `workspace-labels` used with another strategy, is rejected as an invalid template configuration.

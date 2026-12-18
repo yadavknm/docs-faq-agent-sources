@@ -1,0 +1,119 @@
+---
+title: SP-Client Bringup
+---
+
+# {frontmatter.title}
+
+An SP-Client that builds on Coral can be brought up in two ways.
+
+- **From a manifest.** Aris reads the `ProductManifest` registered in PCM
+    and decomposes it to determine the image builds
+    and the GLUE SI changes required for the SP-Client build.
+- **From a CRM reference build.** The path you use today, unchanged.
+
+Manifest bringup is the new option, not a replacement.
+Both paths end in a manifest commit that the build syncs from,
+so the composition is traceable either way.
+
+This page covers manifest bringup first,
+then the CRM build path in
+[Using a CRM build instead](#3-using-a-crm-build-instead).
+
+## Before you start
+
+Bringup starts from the Aris bringup page:
+[https://aris.qualcomm.com/Aris/Bringup/Product](https://aris.qualcomm.com/Aris/Bringup/Product)
+
+To bring up from a manifest,
+the SP-Client must exist, with its `ProductManifest` registered in PCM.
+
+See [Manifest as the Source of Truth](/coral/migrations/Aris/manifest-source-of-truth)
+for the field reference,
+and [Registering the manifest in PCM](/coral/migrations/Aris/manifest-source-of-truth#registering-the-manifest-in-pcm).
+
+## 1. Enter the build attributes
+
+This step applies to manifest bringup only.
+When you bring up from a CRM build instead,
+the build attributes continue to come from the BRFX file, as they do today —
+see [Using a CRM build instead](#3-using-a-crm-build-instead).
+
+For manifest bringup,
+information that used to be carried in the BRFX file
+is now entered in the Aris UI at bringup.
+
+- **Build Site**
+- **OS**
+- **Platform Type**
+- **Compiler**
+- **Build Command**
+- **Pack Build Commands**
+
+![SP bringup build attributes](../images/sp-bringup-build-attributes.png)
+
+## 2. Review and edit the decomposed composition
+
+The next tab decomposes the SP-Client manifest
+and shows the composition in the UI.
+Three values are editable here:
+
+| Field in the UI | Manifest field | Description |
+|-----------------|----------------|-------------|
+| PL mapping | `metadata.si-mapping` | Product workspace directory this SI occupies. |
+| BID value | `metadata.bid-mapping` | Build config variable assignment, for example `glue=consolidate`. |
+| CRM build ID | `build-id` | Full `NAME-revision-client-spin` identifier. |
+
+![SP decomposition with PL mapping, BID value and CRM build ID editable](../images/sp-bringup-composition.png)
+
+`default.yaml` is populated after the bringup build succeeds,
+not at this point.
+
+## 3. Using a CRM build instead
+
+You may still choose to use a CRM build in the Aris UI.
+This is a supported path, not a deprecated one.
+
+The steps are unchanged from today, including the BRFX file for build attributes.
+The PLF and CSpec information of the SP-Client build
+is converted into the manifest
+and committed to the SP-Client location defined in PCM,
+so the build still runs from a manifest commit
+and the composition is still traceable.
+
+## 4. Launch the build
+
+Launching the build does four things:
+
+- Creates a Coral workflow for the SP-Client.
+- Applies the configuration defined on the SP-Client into that workflow.
+- Starts the initial bringup run.
+- Displays the Coral workflow link in the Aris UI.
+
+![The Coral workflow link in Aris](../images/aris-coral-workflow-link.png)
+
+## 5. On completion
+
+When the bringup run completes in Coral,
+Aris creates the SP-Client
+and `default.yaml` is populated with the composition that built successfully.
+
+From that point you use the Aris UI for SP integration as you do today.
+
+## Ongoing configuration changes
+
+Changes made on the Aris Admin page are reflected
+into the Coral workflow configuration.
+That includes:
+
+- Adding or updating client changes.
+- Axiom tests.
+- Code sign configuration changes.
+- Custom procedures.
+
+You do not configure these in Coral directly.
+Aris remains the place you change them.
+
+## Next
+
+[SP Workflow Runs in Coral](/coral/migrations/Aris/product-integrators/sp-workflow-runs) —
+the steps performed by the outer workflow and how to monitor them.

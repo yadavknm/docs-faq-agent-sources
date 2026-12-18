@@ -1,0 +1,117 @@
+---
+title: Dynamic Workflows
+---
+
+## Dynamic Workflow Examples
+
+**Description:** Demonstrates how to define and call a Dynamic Workflow.
+
+#### Parent/Caller Template:
+
+```yaml
+on: 
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 10
+        type: number
+      minimumMemory:
+        default: 5
+        type: number
+      externalId:
+        default: test-asevana
+        required: false
+        type: string
+      
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+    external-id: ${{ inputs.externalId }}
+
+jobs:
+  create-manifest-revision:
+    steps:
+      - run: echo 'create-manifest-revision'
+        coral.actions/expected-exit-codes: 0
+  create-image-revision:
+    steps:
+      - run: echo 'create-image-revision'
+        coral.actions/expected-exit-codes: 0
+    needs: 
+      - create-manifest-revision
+  builds:
+    coral.actions/dynamic-workflow:
+      strategy:
+        matrix:
+          builds: ${{ inputs.builds }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+    needs: 
+      - create-image-revision
+  tag-manifest-revision:
+    steps:
+      - run: echo 'tag-manifest-revision'
+        coral.actions/expected-exit-codes: 0
+    needs: 
+      - builds
+```
+
+
+#### Inputs:
+
+```json
+{
+	"source": "<parent-source>",
+	"values": {
+		"minimumMemory": 1,
+		"workspaceSizeInGB": 10,
+		"builds": [
+			{
+				"name": "AsevanaTest1",
+				"with": {
+					"minimumMemory": 1,
+					"workspaceSizeInGB": 10
+				},
+				"uses": "<reusable-source>",
+				"async": true
+			},
+			{
+				"name": "AsevanaTest2",
+				"with": {
+					"minimumMemory": 1,
+					"workspaceSizeInGB": 10
+				},
+				"uses": "<reusable-source>",
+				"async": true
+			}
+		]
+	}
+}
+```
+
+#### Graph:
+
+**Dynamic Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![dynamic flow](../../../images/parent-dynamic-jobs.png)
+
+</div>
+
+**Build:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![builds](../../../images/dynamic-jobs.png)
+
+</div>

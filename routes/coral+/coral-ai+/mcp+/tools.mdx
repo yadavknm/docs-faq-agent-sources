@@ -1,0 +1,224 @@
+---
+title: Tools
+---
+
+# {frontmatter.title}
+
+Coral MCP gives an MCP-compatible assistant read access to Coral workflow data and controlled access to workflow operations. Use it to investigate workflow runs, understand configuration, compare history, prepare safe edits, and submit evaluation requests.
+
+## Before You Start
+
+- Configure and authenticate the MCP server. See the [Coral MCP setup guide](/coral/coral-ai/mcp/setup-guide).
+- Use the exact Coral organization and workflow names shown in Coral.
+- Ensure your account has permission to view or change the target workflow.
+- Keep related requests in one conversation so the MCP client can preserve context.
+
+## Core Identifiers
+
+| Identifier | Use it for | Where to find it |
+| --- | --- | --- |
+| Organization name | Identifying the workflow namespace | Coral organization switcher or workflow URL |
+| Workflow name | Configuration, runs, history, and workflow-level operations | Workflow page or URL |
+| Run GUID | Run details and triage | Run list or run URL |
+| Child run GUID | Investigating a nested workflow | Run details response |
+| Configuration history ID | Retrieving or comparing configuration versions | Configuration history response |
+| Proposal token | Confirming an approved configuration update | Update proposal response |
+| Advanced review token | Confirming an advanced evaluation request | Advanced request review response |
+
+## Tool Catalog
+
+| Tool | Purpose | Mutates Coral |
+| --- | --- | --- |
+| [Get workflow runs](#get-workflow-runs) | Find and analyze past runs | No |
+| [Get workflow run details](#get-workflow-run-details) | Inspect one run, its execution tree, outputs, and child runs | No |
+| [Get workflow run triage](#get-workflow-run-triage) | Retrieve automated failure classification and evidence | No |
+| [Get workflow configuration](#get-workflow-configuration) | Read sources, triggers, settings, and child workflows | No |
+| [Get workflow configuration history](#get-workflow-configuration-history) | List, retrieve, and compare configuration versions | No |
+| [Update workflow configuration](#update-workflow-configuration) | Propose and confirm workflow configuration edits | Yes, after confirmation |
+| [Control workflow dispatch](#control-workflow-dispatch) | Pause or resume admission of queued requests | Yes |
+| [Queue evaluation request](#queue-evaluation-request) | Submit standard or advanced evaluations | Yes |
+
+## Standard Investigation Flow
+
+1. Use **Get workflow configuration** to establish the source, trigger, settings, and child-workflow baseline.
+2. Use **Get workflow runs** to identify a representative failed or successful run.
+3. Use **Get workflow run details** to inspect execution, changes, outputs, and child runs.
+4. Use **Get workflow run triage** to distinguish code, test, device, configuration, and infrastructure causes.
+5. Use **Get workflow configuration history** when a recent configuration change may explain the behavior.
+
+> `For Coral workflow run <run-guid>, summarize the execution tree, failed child workflows, change requests, missing outputs, duration hotspots, and the next diagnostic action.`
+
+## Tool Reference
+
+<a id="get-workflow-runs"></a>
+
+### Get Workflow Runs
+
+**Purpose:** Retrieve paginated workflow history and identify failures, duration trends, requesters, and representative run GUIDs.
+
+**Provide:** Organization name, workflow name, and the requested time range, result count, status filter, or grouping.
+
+**Returns:** Run GUIDs, status, start and duration information, requester, and workflow-level history.
+
+**Use when:** You need to establish whether a problem is isolated, recurring, or correlated with a time period.
+
+> `Get the pass rate this month for Coral workflow <workflow-name> in organization <org-name>. Return a week-by-week table.`
+
+> `Compare the latest five successful runs with the latest five failed runs for <org-name>/<workflow-name>. Highlight child coverage, hosts, source references, and input values.`
+
+<a id="get-workflow-run-details"></a>
+
+### Get Workflow Run Details
+
+**Purpose:** Inspect one workflow run in depth.
+
+**Provide:** Run GUID. Include the organization and workflow name when known to make the request unambiguous.
+
+**Returns:** Root outcome, execution tree, failed children, changes, outputs, step and job details, durations, and available follow-up actions.
+
+**Use when:** A run list identifies a run worth investigating, or you need the child run GUIDs behind a parent failure.
+
+> `Show the execution details, output, changes, and child-workflow details for Coral workflow run <run-guid>.`
+
+If output is unavailable, report it as an evidence gap. Do not infer that the workflow produced no artifacts.
+
+<a id="get-workflow-run-triage"></a>
+
+### Get Workflow Run Triage
+
+**Purpose:** Retrieve the automated triage result for a failed run.
+
+**Provide:** Run GUID.
+
+**Returns:** Overall classification, retryability, failure groups, child-workflow evidence, implicated changes, and recommended actions when triage is available.
+
+**Use when:** You need to decide whether to retry, escalate, fix configuration, or investigate code or test failures.
+
+> `Triage Coral workflow run <run-guid> and summarize each distinct failure with its evidence, likely owner, retryability, and next action.`
+
+Read the workflow outcome and the triage outcome separately. One workflow can contain independent causes, and a successful triage request does not mean that the workflow succeeded.
+
+<a id="get-workflow-configuration"></a>
+
+### Get Workflow Configuration
+
+**Purpose:** Retrieve the workflow's current configuration.
+
+**Provide:** Organization name and workflow name.
+
+**Returns:** Sources, references, triggers, post-actions, settings, configured child workflows, and active state.
+
+**Use when:** You need a current baseline before investigating a run or proposing a change.
+
+> `Show the configuration for Coral workflow <workflow-name> in organization <org-name>, including inactive triggers, post-actions, and child workflows.`
+
+For fan-out workflows, request child names, source references, hosts, timeouts, active state, and dispatch conditions in a table.
+
+<a id="get-workflow-configuration-history"></a>
+
+### Get Workflow Configuration History
+
+**Purpose:** List configuration versions, retrieve a snapshot, or compare two versions.
+
+**Provide:** Organization name, workflow name, and the history IDs when requesting a snapshot or comparison.
+
+**Returns:** Version metadata, snapshots, and a machine-readable and unified configuration diff.
+
+**Use when:** A run regression may have followed a configuration change.
+
+> `Compare configuration history IDs <from-id> and <to-id> for Coral workflow <workflow-name> in organization <org-name>. Highlight source, trigger, child workflow, timeout, and active-state changes.`
+
+Compare the last known-good configuration with the first known-bad configuration before attributing a failure to a workflow edit. See [Configuration History](/coral/workflow-platform/features/configuration-history) for the Coral UI workflow.
+
+<a id="update-workflow-configuration"></a>
+
+### Update Workflow Configuration
+
+**Purpose:** Safely modify a saved workflow configuration through a proposal-and-confirmation flow.
+
+**Provide:** Organization name, workflow name, and the precise requested change.
+
+**Returns:** A redacted proposal diff and a proposal token. A separate explicit confirmation is required before the update is applied.
+
+**Use when:** The desired edit is exact and the user has authorized the change.
+
+> `Propose changing the trigger settings for Coral workflow <workflow-name> in organization <org-name>. Show the exact JSON Pointer edits and do not apply them yet.`
+
+> `Confirm the approved configuration proposal using proposal token <proposal-token>.`
+
+Review the target path, current value, proposed value, affected child workflows, and concurrency safeguards before confirmation. Start a new proposal if the requested change changes.
+
+<a id="control-workflow-dispatch"></a>
+
+### Control Workflow Dispatch
+
+**Purpose:** Pause or resume dispatch of new queued requests for a workflow.
+
+**Provide:** Organization name, workflow name, and an explicit `pause` or `resume` instruction.
+
+**Returns:** The resulting dispatch state.
+
+**Use when:** The user has explicitly authorized workflow-wide queue admission control.
+
+> `Pause dispatch for Coral workflow <workflow-name> in organization <org-name>.`
+
+This does not cancel already running work. For narrower controls, use [Source-Level Pausing](/coral/continuous-integration/features/source-level-pausing), [Request Locking](/coral/workflow-platform/features/request-management/request-locking), or [Adhoc Dispatch Mode](/coral/continuous-integration/features/adhoc-dispatch-mode).
+
+<a id="queue-evaluation-request"></a>
+
+### Queue Evaluation Request
+
+**Purpose:** Submit a standard evaluation using saved configuration or an advanced evaluation with validated, temporary configuration overrides.
+
+**Provide:** Organization name, workflow name, and the applicable request options.
+
+**Returns:** The queued request identifier and status, or validation and review details when the request needs more information.
+
+**Use when:** The user has explicitly authorized a new workflow evaluation.
+
+#### Standard Requests
+
+Standard requests use the saved workflow configuration. Specify `priority`, `forceFullBuild`, `excludeFromBatching`, `adHocDispatch`, and `submitChanges` as needed. If `submitChanges` is `true`, provide each change URL and a `merge`, `checkout`, or `cherry-pick` sync strategy.
+
+> `Queue a standard evaluation for Coral workflow <workflow-name> in organization <org-name> with priority <priority>.`
+
+#### Advanced Requests
+
+Advanced requests validate temporary configuration changes before queueing. They can include template source selection, validated input overrides, dynamic subworkflow activation, source changes, external-dependency behavior, and `saveConfigOnSuccess`.
+
+The first advanced call returns the reviewed configuration, valid input catalog, request payload, and a short-lived `advancedReviewToken`. Review those values before confirming the request. The token is bound to the organization, workflow, and user; it expires after 10 minutes and cannot be reused.
+
+> `Prepare an advanced evaluation for Coral workflow <workflow-name> in organization <org-name>. Do not queue it until I review the generated request.`
+
+## Prompt Patterns
+
+### Reliability and Trend Analysis
+
+> `For <org-name>/<workflow-name>, calculate success, failure, and error counts from the latest 50 runs. Include run GUID, requester, duration, status, and repeated failure patterns in a table.`
+
+### Failure Investigation
+
+> `Investigate failed run <run-guid> for <org-name>/<workflow-name>. Show the execution tree, retrieve triage, group failures by evidence-supported owner, and mark each issue retryable or non-retryable.`
+
+### Configuration Impact
+
+> `Compare the configuration versions immediately before and after <date-or-run> for <org-name>/<workflow-name>. Map each changed path to a possible runtime effect and clearly distinguish evidence from hypotheses.`
+
+### Release Readiness
+
+> `Prepare a release-readiness summary for <org-name>/<workflow-name> using the latest <run-count> runs. Include outcomes, recurring failure groups, duration outliers, missing outputs, configuration changes, and unresolved risks.`
+
+## Safety Rules
+
+- Treat proposals as review-only until explicitly confirmed.
+- Do not expose secrets, access tokens, encoded change specifications, or private log content in prompts or documentation.
+- Do not use **Control Workflow Dispatch** or **Queue Evaluation Request** without explicit user authorization.
+- Ask for a table when evidence must be reviewed, shared, or compared.
+- Report uncertainty and evidence gaps instead of inferring root cause.
+
+## Related Documentation
+
+- [Coral MCP Setup](/coral/coral-ai/mcp/setup-guide)
+- [Organizations](/coral/workflow-platform/features/organizations)
+- [Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs)
+- [Improved Workflow Run Page](/coral/workflow-platform/features/improved-workflow-run-page)

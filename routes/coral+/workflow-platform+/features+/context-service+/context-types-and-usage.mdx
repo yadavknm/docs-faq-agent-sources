@@ -1,0 +1,339 @@
+---
+title: Context Types and Usage
+---
+
+# {frontmatter.title}
+
+The Context Service provides access to different types of context data, each with its own structure and purpose. This page describes the available context types and how to use them.
+
+## Context Hierarchy
+
+Context data is organized in a hierarchical structure:
+
+```
+coral
+├── workflow
+│   ├── system
+│   └── user
+├── jobs
+│   ├── <job_name>
+│   │   ├── system
+│   │   └── user
+│   └── ...
+├── steps
+│   ├── <step_name>
+│   │   ├── system
+│   │   └── user
+│   └── ...
+└── vars
+```
+
+Each context type provides access to specific data related to that level of the hierarchy.
+
+## Workflow Context
+
+Workflow context contains data related to the current workflow.
+
+### Access Pattern
+
+```
+coral.workflow.<field> -w <workflow-run-id>
+```
+
+### Available Fields
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `workflowId` | The unique identifier for the workflow | `"workflow-123"` |
+| `status` | The current status of the workflow | `"Running"` |
+| `outcome` | The outcome of the workflow | `"Success"` |
+| `rootWorkflowId` | The ID of the root workflow (for reusable workflows) | `"workflow-root"` |
+| `callerWorkflowId` | The ID of the caller workflow (for reusable workflows) | `"workflow-caller"` |
+| `<custom>` | User-defined workflow variables | `coral.workflow.env` |
+
+### Examples
+
+```bash
+# Get workflow status
+baas-context get coral.workflow.system.status -w <workflow-run-id>
+
+# Set a user-defined workflow variable
+baas-context set coral.workflow.user.env production -w <workflow-run-id>
+
+# Get a user-defined workflow variable
+baas-context get coral.workflow.user.env -w <workflow-run-id>
+```
+
+## Job Context
+
+Job context contains data related to a specific job within a workflow.
+
+### Access Pattern
+
+```
+coral.jobs.<job_name>.<field>
+```
+
+### Available Fields
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `jobId` | The unique identifier for the job | `"job-456"` |
+| `originalJobId` | The original job ID (without workflow prefix) | `"build"` |
+| `status` | The current status of the job | `"Running"` |
+| `outcome` | The outcome of the job | `"Success"` |
+| `workflowId` | The ID of the parent workflow | `"workflow-123"` |
+| `<custom>` | User-defined job variables | `coral.jobs.build.version` |
+
+### Examples
+
+```bash
+# Get job status
+baas-context get coral.jobs.buildsystem.system.status
+
+# Set a user-defined job variable
+baas-context set coral.jobs.build.user.version 1.0.0
+
+# Get a user-defined job variable
+baas-context get coral.jobs.build.user.version
+```
+
+## Step Context
+
+Step context contains data related to a specific step within a job.
+
+### Access Pattern
+
+```
+coral.steps.<step_name>.<field>
+```
+
+### Available Fields
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `stepId` | The unique identifier for the step | `"step-789"` |
+| `originalStepId` | The original step ID (without workflow/job prefix) | `"test"` |
+| `status` | The current status of the step | `"Running"` |
+| `outcome` | The outcome of the step | `"Success"` |
+| `jobId` | The ID of the parent job | `"job-456"` |
+| `workflowId` | The ID of the parent workflow | `"workflow-123"` |
+| `artifacts` | Artifacts produced by the step | `{ "default": { "path": "/path/to/artifact" } }` |
+| `user.<custom>` | User-defined step variables | `coral.steps.test.user.result` |
+
+### Examples
+
+```bash
+# Get step status
+baas-context get coral.steps.test.status -w <workflow-run-id> -j <job-id>
+
+# Set a user-defined step variable
+baas-context set coral.steps.test.user.result passed  -w <workflow-run-id> -j <job-id>
+
+# Get a user-defined step variable
+baas-context get coral.steps.test.user.result -w <workflow-run-id> -j <job-id>
+```
+
+## Organization Variables Context
+
+Organization variables context provides access to organization-level configuration variables.
+
+### Access Pattern
+
+```
+coral.vars.<config_name>.<variable_path> 
+```
+
+### Examples
+
+```bash
+# Get an organization variable
+baas-context get coral.vars.default.apiKey
+
+# Set an organization variable
+baas-context set coral.vars.default.apiKey 12345
+
+# Check if an organization variable exists
+baas-context eval "${{coral.vars.default.debug == 'true'}}"
+```
+
+## Cross-References Between Contexts
+
+You can reference context from other workflows, jobs, or steps using the following patterns:
+
+```yaml
+# Reference another workflow
+${{coral.workflows.1234.user.env}}
+
+# Reference another job's context
+${{coral.workflows.1234.jobs.build.user.status}}
+
+# Reference another step's context
+${{coral.workflows.1234.jobs.build.steps.test.user.result}}
+```
+
+## Special Context References
+
+### Root Workflow
+
+Access the root workflow context (for reusable workflows):
+
+```yaml
+${{coral.workflows.root.user.env}}
+```
+
+### Caller Workflow
+
+Access the caller workflow context (for reusable workflows):
+
+```yaml
+${{coral.workflows.caller.user.env}}
+```
+
+## Context in Expressions
+
+Context values can be used in expressions to make dynamic decisions:
+
+```yaml
+# Check if a workflow is running in production
+${{coral.workflow.user.env == 'production'}}
+
+# Check if a job succeeded
+${{coral.jobs.build.outcome == 'Success'}}
+
+# Check if a step produced artifacts
+${{coral.steps.build.artifacts.default != null}}
+```
+
+See the [CLI Documentation](./cli-documentation) for more details on using expressions with context.
+
+## Development Environment Context
+
+When running in development environments, additional context data is available for debugging and monitoring purposes. This extended context provides more detailed information about the internal state and metadata of workflows, jobs, and steps.
+
+### Workflow Context (Development)
+
+In development environments, workflow-level context includes additional system fields for debugging:
+
+#### Available Fields
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `system.status` | The current status of the workflow | `"Running"`, `"Completed"`, `"Failed"` |
+| `system.outcome` | The outcome of the workflow | `"Success"`, `"Failure"`, `"Cancelled"` |
+
+#### Examples
+
+```bash
+# Get workflow status in development
+baas-context get coral.workflow.system.status
+
+# Get workflow outcome in development
+baas-context get coral.workflow.system.outcome
+```
+
+### Step Context (Development)
+
+Step-level context in development environments includes comprehensive metadata and internal tracking information. This is particularly useful for debugging workflow execution and understanding the complete state of each step.
+
+#### Extended Step Context Structure
+
+```json
+{
+  "workflowId": "3b3bb5b9-7cd6-4046-8de3-22c4af521ef6",
+  "jobId": "uploadArtifacts",
+  "system": {
+    "status": "Submitted",
+    "outcome": "Pending",
+    "artifacts": {
+      "default": {
+        "artifactId": "9b3a3a07-a20f-45e2-a96d-208ee460c123",
+        "status": "Pending"
+      }
+    }
+  }
+  "name": "uploadArtifacts",
+  "type": "!WAAS/CopyWorkspaceArtifacts"
+}
+```
+
+#### Additional Development Fields
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `name` | Human-readable name of the step | `"uploadArtifacts"` |
+| `type` | Step type identifier | `"!WAAS/CopyWorkspaceArtifacts"` |
+| `system.artifacts.default.artifactId` | Unique identifier for the artifact | `"9b3a3a07-a20f-45e2-a96d-208ee460c123"` |
+| `system.artifacts.default.status` | Current status of the artifact | `"Pending"`, `"Completed"`, `"Failed"` |
+
+#### Examples
+
+```bash
+
+# Get step type
+baas-context get coral.steps.uploadArtifacts.type
+
+# Get artifact ID
+baas-context get coral.steps.uploadArtifacts.system.artifacts.default.artifactId
+
+# Get artifact status
+baas-context get coral.steps.uploadArtifacts.system.artifacts.default.status
+```
+
+### Development Context Use Cases
+
+Development environment context is particularly useful for:
+
+- **Debugging workflow execution** - Access to internal IDs and timestamps
+- **Monitoring artifact processing** - Detailed artifact status and tracking
+- **Troubleshooting step failures** - Complete step metadata and type information
+- **Performance analysis** - Creation timestamps and execution tracking
+- **Integration testing** - Verification of internal state and data flow
+
+## Expression Based Run Conditions
+
+You can use context variables in `if` conditions to control whether a job or step runs based on values set during workflow execution.
+
+### Job Should Run
+
+When the condition evaluates to `true`, the step executes:
+
+```yaml
+jobs:
+  set-context:
+    steps:
+      - run: baas-context set coral.job.user.testprop testvalue
+  expression-based-context:
+    needs: set-context
+    steps:
+      - run: echo '${{coral.jobs.set-context.user.testprop}}'
+        if: ${{coral.jobs.set-context.user.testprop=='testvalue'}}
+```
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![Job should run](../../../images/job-should-run.png)
+
+</div>
+
+### Job Should Not Run
+
+When the condition evaluates to `false`, the step is skipped:
+
+```yaml
+jobs:
+  set-context:
+    steps:
+      - run: baas-context set coral.job.user.testprop testvalue
+  expression-based-context:
+    needs: set-context
+    steps:
+      - run: echo '${{coral.jobs.set-context.user.testprop}}'
+        if: ${{coral.jobs.set-context.user.testprop=='wrongvalue'}}
+```
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![Job should not run](../../../images/job-should-not-run.png)
+
+</div>

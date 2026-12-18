@@ -1,0 +1,507 @@
+---
+title: Deferred Dynamic Workflows
+---
+
+## Deferred Dynamic Workflow Examples
+
+**Description:** Demonstrates how to use `coral.actions/defer: true` inside `strategy.matrix` to delay expansion until upstream jobs have completed, enabling `with` inputs and matrix values to be resolved from Context Service values written by those jobs.
+
+### How Deferred Expansion Works
+
+By default, a dynamic workflow job is expanded at submission time — the matrix and `with` inputs are evaluated using only the workflow's initial inputs. Any values that need to come from upstream jobs are not yet available at that point.
+
+Setting `coral.actions/defer: true` inside `strategy` (not inside `matrix`) delays expansion until all jobs listed in `needs` have completed. At that point, any Coral context expression is available — including job, workflow, and step context — so both the matrix and `with` inputs can reference values like `${{ coral.jobs.<job-name>.user.<field> }}`, `${{ coral.workflow.user.<field> }}`, `${{ coral.steps.<step-name>.user.<field> }}`, and so on.
+
+**Key difference:**
+
+| `coral.actions/defer: true` | Matrix evaluated using | `with` inputs evaluated using |
+|---|---|---|
+| Not set (default) | Workflow inputs only | Matrix context |
+| Set at `strategy` level | Any `coral.*` context expression | Matrix context + any `coral.*` context expression |
+
+> **Warning:** If you reference `coral.*` context expressions in `matrix` or `with` without setting `coral.actions/defer: true`, the job expands at submission time when those values are not yet available. The expressions will remain unresolved and the workflow will fail.
+
+**Chaining deferred jobs:** Multiple deferred jobs can be chained. A second deferred job can reference context written by a first deferred job, as long as the first job is listed in `needs`.
+
+**Serial execution:** `coral.actions/disable-parallel` is not currently supported on deferred dynamic workflow jobs.
+
+---
+
+### Example 1: Single-Dimension Matrix (Builds Only)
+
+In this example, `job1-setup` writes a `builds` array to Context Service, where each entry carries its own `uses` (the template to launch), `with` inputs, and `async` flag. `job2-dynamic` is deferred and uses a single matrix dimension (`builds`), so it expands into exactly one child run per build entry — no cartesian product.
+
+#### Parent Template:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 1
+        type: number
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  job1-setup:
+    steps:
+      - run: baas-context set coral.jobs.job1-setup.user.inputs '{"builds":[{"uses":"<dynamic-workflow-template>","name":"variant1","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true},{"uses":"<dynamic-workflow-template>","name":"variant2","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true},{"uses":"<dynamic-workflow-template>","name":"variant3","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true}]}' --json
+        coral.actions/expected-exit-codes: [0]
+
+  job2-dynamic:
+    coral.actions/dynamic-workflow:
+      strategy:
+        coral.actions/defer: true
+        matrix:
+          builds: ${{ coral.jobs.job1-setup.user.inputs.builds }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      needs: job1-setup
+
+  job3-finalize:
+    steps:
+      - run: echo 'Testing'
+        coral.actions/expected-exit-codes: [0]
+    needs:
+      - job2-dynamic
+```
+
+#### What to note:
+
+- `coral.actions/defer: true` inside `strategy:` — expansion of `job2-dynamic` is delayed until `job1-setup` completes, since the matrix references `coral.jobs.job1-setup.user.inputs.builds`.
+- Single matrix key (`builds`) — expansion produces one child run per entry, with no cartesian product.
+- Each build entry carries its own `uses`, `with`, `name`, and `async`, so `job2-dynamic` reads all of them from `matrix.builds.*`.
+- `coral.actions/async: ${{ matrix.builds.async }}` — each child run's async behavior is controlled per-build.
+
+#### Inputs:
+
+```json
+{
+  "source": "<parent-source>",
+  "values": {
+    "minimumMemory": 1,
+    "workspaceSizeInGB": 10
+  }
+}
+```
+
+> **Note:** `builds` is not a workflow input — it is written to Context Service at runtime by `job1-setup` using `baas-context set coral.jobs.job1-setup.user.inputs` and consumed by `job2-dynamic` during deferred expansion.
+
+#### Workflow Graph:
+
+**Parent Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic builds-only parent flow](../../../images/deferred-dynamic-builds-only-parent-flow.png)
+
+</div>
+
+The parent run: `initialize` → `job1-setup` → the deferred `job2-dynamic` → `job3-finalize`. `job2-dynamic` is shown as a stacked node, indicating it deferred until `job1-setup` finished writing the `builds` array to Context Service, then expanded into multiple child runs.
+
+**Expanded Child Runs:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic builds-only expanded runs](../../../images/deferred-dynamic-builds-only-expanded-runs.png)
+
+</div>
+
+Once `job1-setup` completes, `job2-dynamic` expands into one child run per entry in `builds` — `variant1`, `variant2`, and `variant3`.
+
+---
+
+### Example 2: Cartesian Product Matrix
+
+In this example, `job1-setup` writes both a `builds` array and a `workflows` array to Context Service. `job2-dynamic` uses both as matrix dimensions — `workflows` selects which template (`uses`) to launch, while `builds` supplies the per-run `with` values and `async` flag. Since both are matrix dimensions, the job expands into their cartesian product — 3 builds × 2 workflows below results in 6 child runs. Both dimensions resolve from `coral.*` context expressions, so expansion is deferred until `job1-setup` completes.
+
+#### Parent Template:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 1
+        type: number
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  job1-setup:
+    steps:
+      - run: baas-context set coral.jobs.job1-setup.user.inputs '{"builds":[{"name":"variant1","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true},{"name":"variant2","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true},{"name":"variant3","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":true}],"workflows":[{"uses":"<dynamic-workflow-template>","name":"workflow1"},{"uses":"<dynamic-workflow-template>","name":"workflow2"}]}' --json
+        coral.actions/expected-exit-codes: [0]
+
+  job2-dynamic:
+    coral.actions/dynamic-workflow:
+      strategy:
+        coral.actions/defer: true
+        matrix:
+          builds: ${{ coral.jobs.job1-setup.user.inputs.builds }}
+          workflows: ${{ coral.jobs.job1-setup.user.inputs.workflows }}
+      uses: ${{ matrix.workflows.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.workflows.name }}_${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      needs: job1-setup
+
+  job3-finalize:
+    steps:
+      - run: echo 'Testing'
+        coral.actions/expected-exit-codes: [0]
+    needs:
+      - job2-dynamic
+```
+
+#### What to note:
+
+- `coral.actions/defer: true` inside `strategy:` — expansion of `job2-dynamic` is delayed until `job1-setup` completes, since both matrix dimensions reference `coral.jobs.job1-setup.user.inputs.*`.
+- `matrix.builds` — written by `job1-setup` to Context Service; supplies `with` and `async` for each child run.
+- `matrix.workflows` — also written by `job1-setup` to Context Service; supplies `uses` and part of `name` for each child run.
+- Two matrix keys (`builds` and `workflows`) produce the cartesian product automatically.
+- `name: ${{ matrix.workflows.name }}_${{ matrix.builds.name }}` — each child run gets a unique name composed of both matrix dimensions.
+- `coral.actions/async: ${{ matrix.builds.async }}` — each child run's async behavior is controlled per-build.
+- `needs: job1-setup` on `job2-dynamic` and `needs:` as a list on `job3-finalize` are both valid — a single dependency can be written as a bare string or a one-item list.
+
+#### Inputs:
+
+```json
+{
+  "source": "<parent-source>",
+  "values": {
+    "minimumMemory": 1,
+    "workspaceSizeInGB": 10
+  }
+}
+```
+
+> **Note:** Neither `builds` nor `workflows` is a workflow input — both are written to Context Service at runtime by `job1-setup` using `baas-context set coral.jobs.job1-setup.user.inputs` and consumed by `job2-dynamic` during deferred expansion.
+
+> **Running a subset of combinations:** There is no built-in filter for selecting specific combinations from a cartesian product. To run only a subset (e.g., 4 out of 6), construct the matrix as a single explicit list with exactly the desired entries and write it as one `baas-context set` call instead of using two separate keys.
+
+#### Workflow Graph:
+
+**Parent Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic cartesian parent flow](../../../images/deferred-dynamic-cartesian-parent-flow.png)
+
+</div>
+
+The parent run: `initialize` → `job1-setup` → the deferred `job2-dynamic` → `job3-finalize`. `job2-dynamic` is shown as a stacked node, indicating it deferred until `job1-setup` wrote both the `builds` and `workflows` arrays to Context Service, then expanded into the cartesian product of child runs.
+
+**Expanded Child Runs:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic cartesian expanded runs](../../../images/deferred-dynamic-cartesian-expanded-runs.png)
+
+</div>
+
+Once `job1-setup` completes, `job2-dynamic` expands into the cartesian product of `builds` × `workflows` — 6 child runs: `workflow1_variant1`, `workflow1_variant2`, `workflow1_variant3`, `workflow2_variant1`, `workflow2_variant2`, and `workflow2_variant3`, each named `${{ matrix.workflows.name }}_${{ matrix.builds.name }}`.
+
+---
+
+### Example 3: Nested Deferred Dynamic Workflows
+
+Deferral can be nested across template levels. The parent's deferred `job2-dynamic` launches an outer template that *itself* contains a deferred dynamic job (`outer-dynamic`), which in turn launches a leaf template. Each level resolves its own matrix from Context Service written by that level's setup job, so expansion cascades one level at a time.
+
+#### Parent Template:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 1
+        type: number
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  job1-setup:
+    steps:
+      - run: baas-context set coral.jobs.job1-setup.user.inputs '{"builds":[{"name":"variant1","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":false},{"name":"variant2","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":false}],"workflows":[{"uses":"<dynamic-workflow-outer-template>","name":"workflow1"}]}' --json
+        coral.actions/expected-exit-codes: [0]
+
+  job2-dynamic:
+    coral.actions/dynamic-workflow:
+      strategy:
+        coral.actions/defer: true
+        matrix:
+          builds: ${{ coral.jobs.job1-setup.user.inputs.builds }}
+          workflows: ${{ coral.jobs.job1-setup.user.inputs.workflows }}
+      uses: ${{ matrix.workflows.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.workflows.name }}_${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      needs: job1-setup
+
+  job3-finalize:
+    steps:
+      - run: echo 'job3-finalize'
+        coral.actions/expected-exit-codes: [0]
+    needs:
+      - job2-dynamic
+```
+
+#### Child (Outer) Template:
+
+This is the template launched by `job2-dynamic` (referenced above as `<dynamic-workflow-outer-template>`). It repeats the deferred-dynamic pattern one level down — `outer-setup` writes its own matrix arrays, and `outer-dynamic` defers until they are available, then launches the leaf template.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 1
+        type: number
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  outer-setup:
+    steps:
+      - run: baas-context set coral.jobs.outer-setup.user.inputs '{"leafBuilds":[{"name":"leafvariant1","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":false},{"name":"leafvariant2","with":{"minimumMemory":1,"workspaceSizeInGB":10},"async":false}],"leafWorkflows":[{"uses":"<dynamic-workflow-leaf-template>","name":"leafworkflow1"}]}' --json
+        coral.actions/expected-exit-codes: [0]
+
+  outer-dynamic:
+    coral.actions/dynamic-workflow:
+      strategy:
+        coral.actions/defer: true
+        matrix:
+          builds: ${{ coral.jobs.outer-setup.user.inputs.leafBuilds }}
+          workflows: ${{ coral.jobs.outer-setup.user.inputs.leafWorkflows }}
+      uses: ${{ matrix.workflows.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.workflows.name }}_${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      needs: outer-setup
+```
+
+The leaf template (referenced as `<dynamic-workflow-leaf-template>`) is a simple build workflow with a single job that runs `${{ inputs.buildCommand }}` — it does not defer or expand further.
+
+#### What to note:
+
+- `coral.actions/defer: true` appears at **both** levels — the parent's `job2-dynamic` and the outer template's `outer-dynamic`. Each defers independently until its own `needs` job completes.
+- **Parent level:** `job1-setup` writes `builds` and `workflows` to `coral.jobs.job1-setup.user.inputs`; `job2-dynamic` expands into their cartesian product and launches the outer template for each combination.
+- **Outer level:** `outer-setup` (inside the outer template) writes `leafBuilds` and `leafWorkflows` to `coral.jobs.outer-setup.user.inputs`; `outer-dynamic` expands and launches the leaf template.
+- Expansion cascades: 2 builds × 1 workflow = **2 outer runs**; each outer then expands 2 leafBuilds × 1 leafWorkflow = 2 leaf runs, for **4 leaf runs total**.
+
+#### Inputs:
+
+```json
+{
+  "source": "<parent-source>",
+  "values": {
+    "minimumMemory": 1,
+    "workspaceSizeInGB": 10
+  }
+}
+```
+
+> **Note:** None of `builds`, `workflows`, `leafBuilds`, or `leafWorkflows` are workflow inputs — each array is written at runtime with `baas-context set` by the setup job at its level (`job1-setup` at the parent, `outer-setup` in the outer template) and consumed during that level's deferred expansion.
+
+#### Workflow Graph:
+
+Because deferral nests, expansion happens one level at a time — the parent expands into outer runs, and each outer run then expands into its own leaf runs.
+
+**Parent Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic nested parent flow](../../../images/deferred-dynamic-nested-parent-flow.png)
+
+</div>
+
+The parent run: `initialize` → `job1-setup` → the deferred `job2-dynamic` → `job3-finalize`. `job2-dynamic` is shown as a stacked node — it deferred until `job1-setup` wrote the `builds` and `workflows` arrays, then expanded.
+
+**Parent Expanded (Outer Runs):**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic nested parent expanded](../../../images/deferred-dynamic-nested-parent-expanded.png)
+
+</div>
+
+`job2-dynamic` expands into 2 builds × 1 workflow = 2 outer runs — `workflow1_variant1` and `workflow1_variant2`. Each of these runs is itself an instance of the outer template.
+
+**Outer Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic nested outer flow](../../../images/deferred-dynamic-nested-outer-flow.png)
+
+</div>
+
+Inside one outer run, the pattern repeats: `initialize` → `outer-setup` → the deferred `outer-dynamic`. `outer-dynamic` is again a stacked node, deferring until `outer-setup` writes the `leafBuilds` and `leafWorkflows` arrays.
+
+**Outer Expanded (Leaf Runs):**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic nested outer expanded](../../../images/deferred-dynamic-nested-outer-expanded.png)
+
+</div>
+
+Each outer run's `outer-dynamic` expands into 2 leafBuilds × 1 leafWorkflow = 2 leaf runs — `leafworkflow1_leafvariant1` and `leafworkflow1_leafvariant2`. Across both outer runs, that yields 4 leaf runs total.
+
+---
+
+### Example 4: Fail Fast and Async
+
+Deferred dynamic workflow jobs support `fail-fast`, `continue-on-error`, and `coral.actions/async` the same way regular dynamic workflow jobs do. This example sets `fail-fast: false`, so when one child run fails it does **not** cancel its siblings — every run in the matrix is allowed to finish.
+
+#### Parent Template:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        default: 5
+        type: number
+      minimumMemory:
+        default: 1
+        type: number
+      failFast:
+        default: true
+        type: boolean
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+  coral.actions/configuration:
+    application: BaaS
+
+jobs:
+  job1-setup:
+    steps:
+      - run: baas-context set coral.jobs.job1-setup.user.inputs '{"builds":[{"uses":"<dynamic-workflow-fail-template>","name":"FAIL-JOB-CONTINUE-ON-ERROR","with":{"minimumMemory":1,"workspaceSizeInGB":10},"continueOnError":true,"async":false},{"uses":"<dynamic-workflow-sleep-template>","name":"SLEEP-JOB-MUST-NOT-BE-CANCELLED","with":{"minimumMemory":1,"workspaceSizeInGB":10},"continueOnError":false,"async":false}]}' --json
+        coral.actions/expected-exit-codes: [0]
+
+  job2-dynamic:
+    coral.actions/dynamic-workflow:
+      strategy:
+        coral.actions/defer: true
+        fail-fast: ${{ inputs.failFast }}
+        matrix:
+          builds: ${{ coral.jobs.job1-setup.user.inputs.builds }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.builds.name }}
+      coral.actions/async: ${{ matrix.builds.async }}
+      continue-on-error: ${{ matrix.builds.continueOnError }}
+      needs: job1-setup
+
+  job3-finalize:
+    steps:
+      - run: echo 'job3-finalize'
+        coral.actions/expected-exit-codes: [0]
+    needs:
+      - job2-dynamic
+```
+
+The two child templates are simple build workflows: `<dynamic-workflow-fail-template>` fails (its step exits non-zero after a short delay), while `<dynamic-workflow-sleep-template>` sleeps for about a minute and then succeeds.
+
+#### What to note:
+
+- `fail-fast: ${{ inputs.failFast }}` — supplied via inputs and set to `false` for this run. With fail-fast off, a failing child run never cancels the remaining runs; the whole matrix runs to completion.
+- `continue-on-error: ${{ matrix.builds.continueOnError }}` — each child run independently controls whether its failure propagates to the parent job's outcome.
+- Here `FAIL-JOB-CONTINUE-ON-ERROR` fails, but `SLEEP-JOB-MUST-NOT-BE-CANCELLED` still runs to completion because fail-fast is disabled. (With `fail-fast: true`, a failing run whose `continue-on-error` is `false` *would* cancel the remaining pending runs.)
+- `coral.actions/async: ${{ matrix.builds.async }}` — each child run's async behavior is controlled per-build.
+
+#### Inputs:
+
+```json
+{
+  "source": "<parent-source>",
+  "values": {
+    "minimumMemory": 1,
+    "workspaceSizeInGB": 10,
+    "failFast": false
+  }
+}
+```
+
+> **Note:** `builds` is not a workflow input — it is written to Context Service at runtime by `job1-setup` using `baas-context set coral.jobs.job1-setup.user.inputs` and consumed by `job2-dynamic` during deferred expansion. `failFast`, however, *is* a workflow input (set to `false` above).
+
+#### Workflow Graph:
+
+**Parent Flow:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic fail-fast parent flow](../../../images/deferred-dynamic-failfast-parent-flow.png)
+
+</div>
+
+`job2-dynamic` shows a failed (red X) indicator because `FAIL-JOB-CONTINUE-ON-ERROR` failed — but that failure is *non-blocking* (`continue-on-error: true`), so it is recorded without blocking downstream work, and `job3-finalize` still runs.
+
+**Expanded Child Runs:**
+
+<div style={{background: 'white', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e5e7eb', margin: '1rem 0'}}>
+
+![deferred dynamic fail-fast expanded runs](../../../images/deferred-dynamic-failfast-expanded-runs.png)
+
+</div>
+
+`FAIL-JOB-CONTINUE-ON-ERROR` failed while `SLEEP-JOB-MUST-NOT-BE-CANCELLED` ran to completion and succeeded. With `fail-fast: false`, a failing run never cancels its siblings, so the sleep run is allowed to finish rather than being cancelled.

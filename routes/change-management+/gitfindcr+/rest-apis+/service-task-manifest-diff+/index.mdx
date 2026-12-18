@@ -1,0 +1,131 @@
+---
+title: Service Task Manifest Diff API
+id: service-task-manifest-diff
+---
+
+# {frontmatter.title}
+
+- **Summary**
+  - Given a service task and two manifests, output the commit diff between the projects in the manifest as well as the manifest project.
+- **Status**
+  - Live in production.
+
+## Examples
+
+```bash
+manifest_diff_api='https://git-findcr.qualcomm.com/api/rest/serviceTaskManifestDiff'
+cat > /tmp/body.json << EOJ
+{
+    "servicetaskId": 8080329,
+    "si": "QSWAT.SHARED_GIT.1.0",
+    "server": "github.com",
+    "project": "qcom-eng-qswat/qswat-repo-manifests",
+    "file": "versioned.xml",
+    "oldCommit": "166ec2ca081720ee65726acc27ba4ddd4773328b",
+    "commit": "5ce382dc4ee244ed57327e123be039d0e57fd89f",
+    "RequireCRs": 0
+}
+EOJ
+
+curl -k -H "Content-Type: application/json" --data @/tmp/body.json $manifest_diff_api | jq
+```
+
+```json
+[
+  {
+    "CRNumber": null,
+    "ChangeDetails": [
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "github.com",
+        "VersionControlSystemReviewInstance": "github.com",
+        "VersionControlSystemProject": "qcom-eng-qswat/qswat-repo-manifests",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "coral-ci[bot]",
+        "ProjectPath": "qcom-eng-qswat/qswat-repo-manifests",
+        "GerritChangeNumber": null,
+        "GerritSubject": "Update manifest",
+        "GerritChangeID": null,
+        "GitCommitID": "533b1e266993d461f2758eccb936bf908e67951d",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["166ec2ca081720ee65726acc27ba4ddd4773328b"]
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "github.com",
+        "VersionControlSystemReviewInstance": "github.com",
+        "VersionControlSystemProject": "qcom-eng-qswat/qswat-repo-manifests",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "coral-ci[bot]",
+        "ProjectPath": "qcom-eng-qswat/qswat-repo-manifests",
+        "GerritChangeNumber": null,
+        "GerritSubject": "Update manifest",
+        "GerritChangeID": null,
+        "GitCommitID": "be1eac75d8bc40b5219f1fda8372549e286d97c7",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["533b1e266993d461f2758eccb936bf908e67951d"]
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "github.com",
+        "VersionControlSystemReviewInstance": "github.com",
+        "VersionControlSystemProject": "qcom-eng-qswat/qswat-repo-manifests",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "coral-ci[bot]",
+        "ProjectPath": "qcom-eng-qswat/qswat-repo-manifests",
+        "GerritChangeNumber": null,
+        "GerritSubject": "Update manifest",
+        "GerritChangeID": null,
+        "GitCommitID": "5ce382dc4ee244ed57327e123be039d0e57fd89f",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["be1eac75d8bc40b5219f1fda8372549e286d97c7"]
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "github.qualcomm.com",
+        "VersionControlSystemReviewInstance": "github.qualcomm.com",
+        "VersionControlSystemProject": "CI/pcm.git-comp-prd-a",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "dbaid",
+        "ProjectPath": "CI/pcm.git-comp-prd-a",
+        "GerritChangeNumber": null,
+        "GerritSubject": "Update README.md",
+        "GerritChangeID": null,
+        "GitCommitID": "fee7534f9c9db9657bf401ac509b87f93b09b855",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["15f19863d3534d95591550d621d15d1c9139c8a0"]
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "github.qualcomm.com",
+        "VersionControlSystemReviewInstance": "github.qualcomm.com",
+        "VersionControlSystemProject": "CI/pcm.git-comp-prd-b",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "tanmagra",
+        "ProjectPath": "CI/pcm.git-comp-prd-b",
+        "GerritChangeNumber": null,
+        "GerritSubject": "Update README.md",
+        "GerritChangeID": null,
+        "GitCommitID": "3503f68f049835ac41c7bbcfee1f9d26cb8a5c68",
+        "GitCommitIDInSoftwareItem": null,
+        "GitParentCommitIDs": ["77b97ea6834d127284a793d7ca11c9be67173526"]
+      },
+      {
+        "VersionControlSystemType": "Git",
+        "VersionControlSystemInstance": "git-android.quicinc.com",
+        "VersionControlSystemReviewInstance": "review-android.quicinc.com",
+        "VersionControlSystemProject": "tools/qswat/git1b",
+        "VersionControlSystemProjectShipStatus": null,
+        "GerritOwnerUsername": "dbaid",
+        "ProjectPath": "git1b-1",
+        "GerritChangeNumber": 6278070,
+        "GerritSubject": "Edit e5262a95-1145-48d4-98b8-548433960a90",
+        "GerritChangeID": "I5d7f4286b1bcb33cb62a1cc06fa5f3203353c7d5",
+        "GitCommitID": "b8aabedb7bb742be5a27e91cc908fbb2d61a8be5",
+        "GitCommitIDInSoftwareItem": null,
+        "GerritPatchSetNumber": 2
+      }
+    ]
+  }
+]
+```

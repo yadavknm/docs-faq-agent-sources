@@ -1,0 +1,29 @@
+---
+title: Custom Distribution with Copy Artifacts Script
+---
+
+# {frontmatter.title}
+
+Coral allows you to run distribution using a custom Copy Artifacts script, supported on both On-Prem and Cloud Compute environments.
+
+## Setup
+
+To set this up, navigate to the **Distribution section** of the inputs and follow these steps:
+
+1. Turn on the **Enable Artifacts Download** toggle to enable distribution.
+2. Fill in the following fields:
+   - **Runtime Parameters for Custom Distribution** — Any additional arguments you want passed to the copy artifacts script.
+   - **Copy Artifacts Script Path** — The path to your script in the format **_repo-name/branch/script.sh_**.
+   - **Gerrit Server** — The Gerrit server from which the script will be retrieved.
+3. Set the _Download Compute_ inputs based on the Filer Site you need.
+
+![custom-distribution-inputs](../../../../images/custom-distribution-inputs.png)
+
+## Sample Custom Distribution with On-Prem Compute
+
+![onprem-custom-distribution](../../../../images/onprem-custom-distribution.png)
+
+## Sample Custom Distribution with Cloud Compute
+
+![cloud-custom-distribution](../../../../images/cloud-custom-distribution.png)
+

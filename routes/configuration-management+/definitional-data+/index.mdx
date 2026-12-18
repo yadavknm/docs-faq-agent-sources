@@ -1,0 +1,59 @@
+---
+title: Definitional Data
+---
+
+# {frontmatter.title}
+
+Taxonomy is the governance and ownership layer that frames how software work is organized and automated in Qualcomm's QSWAT ecosystem. In PCM (managed via Polaris), Taxonomy primarily covers Software Areas and Software Subsystems, and provides naming, ownership, and access structures that downstream CI and tracking systems consume.
+
+## Why Taxonomy Exists
+
+- Provide a single, enforceable structure for ownership, approvals, and access.
+- Standardize naming conventions that downstream systems can rely on.
+- Enable automation across Coral, PW, ARIS, Tiberium, Orbit, and reporting in ODS.
+
+## Software Component Model
+
+The QCT Software Component model is a model for Software Configuration Management that is based on the composition of QCT Software Products. The QCT Software Component Model builds on file level version control by adding Component, Image, and Product level software configuration items. The Software Component is the fundamental software configuration item type and is not divisible into smaller software configuration items. The Software Image and Software Product software configuration items are aggregate items that are compositions of other software configuration items.
+
+The benefits of a consistent software configuration management model include consistent change control and reporting across Software Products.
+
+### Software Product Composition
+
+The QCT software product composition hierarchy is the following:
+
+1. A **Software Product** is a collection of Software Images and parameter files that are intended to be installed together on a specific device to control normal device operation and to provide a specified set of services to end users.
+2. A **Software Image** is a collection of Software Components that are linked together to form an executable image binary that can be loaded into target device memory and executed by a chipset subsystem microprocessor.
+3. A **Software Component** is a collection of source files that are compiled together to form a linkable component binary which is an implementation of a particular software component specification and is targeted to a particular instruction set.
+
+- The simplest form of a Software Product is a single Software Image.
+- The simplest form of a Software Image is a single Software Component.
+
+![taxonomy-hierarchy](images/taxonomy-hierarchy.png)
+
+### Evolution
+
+1. **Components** evolve by compiling new source file revisions to form new software component binaries.
+2. **Images** evolve by linking new component binaries together to form new software image binaries.
+3. **Products** evolve by grouping new image binaries together to form new software product installations.
+
+## Software Responsibility Domains
+
+- Area
+  - Organizational boundary for governance and access.
+  - Responsibilities: Approve and maintain Subsystems; steward access and visibility.
+
+- Subsystem
+  - Functional domain within an Area (e.g., Apps Platform, Sensor).
+  - Responsibilities: Own Components and host Images; define integration contacts and processes.
+
+- Functionality
+  - Represents customized areas of concern for the purpose of defect assignment and triage.
+
+![taxonomy-responsibility](images/taxonomy-responsibility.png)
+
+## Quick Mental Model
+
+- PCM entities fill in the technical specifics (Components, Images, Products).
+- Taxonomy sets the rules and ownership (Area, Subsystem, Functionalities).
+- QSWAT systems automate against that structure (Coral builds, Orbit tracks, ODS reports).

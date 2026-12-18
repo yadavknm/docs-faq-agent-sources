@@ -1,0 +1,201 @@
+---
+title: Windows Impersonation Onboarding
+---
+
+# {frontmatter.title}
+
+This page covers what is required to enable `coral.actions/run-as` on a Windows host. It has two audiences:
+
+- **Machine administrators** setting up a new Windows host for Coral — start with [For Admins: Granting the Privilege](#for-admins-granting-the-privilege).
+- **Coral users** verifying that a host is ready to run their workflows — start with [For Users: Verifying Your Host](#for-users-verifying-your-host).
+
+For user-facing configuration of `coral.actions/run-as`, see [Run-As Impersonation](./run-as-impersonation).
+
+---
+
+## For Admins: Granting the Privilege
+
+### Why this is needed
+
+Coral uses the Win32 `CreateProcessAsUserW` API to launch workflow jobs under a target service account. That API requires the calling process — the Coral agent — to hold the `SeAssignPrimaryTokenPrivilege` user right ("Replace a process-level token"). This privilege is not granted to non-administrator accounts by default.
+
+For a deeper explanation of the Windows impersonation flow, see [Windows Implementation](./run-as-impersonation/windows-implementation).
+
+### Two onboarding options
+
+You can grant the privilege in one of two ways:
+
+1. **Make the Coral agent's service account a local administrator.** Administrators inherit `SeAssignPrimaryTokenPrivilege` by default, so no further setup is required. Choose this only if your security policy permits it.
+2. **Grant the privilege explicitly via Local Security Policy.** Follow the steps below to add the service account's SID to the `SeAssignPrimaryTokenPrivilege` user right without granting full administrator rights.
+
+### Granting the privilege (step-by-step)
+
+Run the following on the Windows host, from an elevated PowerShell session. Replace `<service-account>` with the Coral agent's service account name and `<service-account-SID>` with the SID resolved in step 2.
+
+1. **Export the current security policy**:
+
+   ```powershell
+   mkdir C:\temp -Force | Out-Null
+   secedit /export /cfg C:\temp\secpol.cfg
+   ```
+
+2. **Resolve the service account SID**:
+
+   ```powershell
+   (New-Object System.Security.Principal.NTAccount('<service-account>')).Translate([System.Security.Principal.SecurityIdentifier]).Value
+   ```
+
+   Copy the output — it is the `<service-account-SID>` used in step 3.
+
+3. **Append the SID to the `SeAssignPrimaryTokenPrivilege` line** in `C:\temp\secpol.cfg`. The line should look like this after editing (preserving the existing `LOCAL SERVICE` and `NETWORK SERVICE` SIDs):
+
+   ```
+   SeAssignPrimaryTokenPrivilege = *S-1-5-19,*S-1-5-20,*<service-account-SID>
+   ```
+
+4. **Apply the modified policy**:
+
+   ```powershell
+   secedit /configure /db C:\temp\secedit.sdb /cfg C:\temp\secpol.cfg
+   ```
+
+5. **Force a group policy update**:
+
+   ```powershell
+   gpupdate /force
+   ```
+
+6. **Clean up temporary files**:
+
+   ```powershell
+   Remove-Item C:\temp\secpol.cfg, C:\temp\secedit.sdb, C:\temp\secedit.jfm -Force -ErrorAction SilentlyContinue
+   ```
+
+### UAC Token Filtering (important gotcha)
+
+After granting the privilege, running `whoami /priv` may show `SeAssignPrimaryTokenPrivilege` as `Disabled` in RDP or interactive `cmd` sessions. This is normal — interactive sessions run with a **UAC-filtered token**, which assigns privileges but does not pre-enable them.
+
+Coral's impersonation requires the privilege to be `Enabled`, not just assigned. A filtered session will fail impersonation even though `secedit` succeeded.
+
+| State in `whoami /priv` | Meaning | Impersonation works? |
+|-------------------------|---------|----------------------|
+| Not listed | Privilege is not granted to the account | No — run the Local Security Policy steps above |
+| `Disabled` | Granted but not active in the current session (UAC-filtered token) | No — use a non-filtered session (see below) |
+| `Enabled` | Granted and active | Yes |
+
+### Running the agent with a full (unfiltered) token
+
+To ensure the privilege is `Enabled` at Coral agent runtime, run the agent in one of the following ways:
+
+- **Windows service** — services start with an unfiltered token at service startup, so assigned privileges are `Enabled` automatically. This is the recommended deployment pattern.
+- **Scheduled task with "Run whether user is logged on or not" AND "Run with highest privileges"** — elevated scheduled tasks also start with an unfiltered token.
+- **`start-coral-agent.ps1` startup script** — explicitly enable the privilege via `AdjustTokenPrivileges` before launching the agent. Useful when neither of the above deployment patterns is available.
+
+### `start-coral-agent.ps1` startup script template
+
+The following PowerShell script enables `SeAssignPrimaryTokenPrivilege` in the current process token before launching the Coral agent. Save this on the Windows host and use it as the entry point for your Coral agent service or scheduled task.
+
+```powershell
+# start-coral-agent.ps1
+# Enables SeAssignPrimaryTokenPrivilege and starts the Coral agent.
+# Required for task impersonation via CreateProcessAsUserW.
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+public class TokenPrivilege {
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, int BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct LUID { public uint LowPart; public int HighPart; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct LUID_AND_ATTRIBUTES { public LUID Luid; public uint Attributes; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID_AND_ATTRIBUTES Privileges; }
+
+    public static bool Enable(string privilege) {
+        IntPtr token;
+        OpenProcessToken((IntPtr)(-1), 0x0020 | 0x0008, out token);
+        LUID luid;
+        LookupPrivilegeValue(null, privilege, out luid);
+        var tp = new TOKEN_PRIVILEGES {
+            PrivilegeCount = 1,
+            Privileges = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = 2 }
+        };
+        return AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+"@
+
+# Enable the privilege required by CreateProcessAsUserW
+$result = [TokenPrivilege]::Enable("SeAssignPrimaryTokenPrivilege")
+if (-not $result) {
+    Write-Error "Failed to enable SeAssignPrimaryTokenPrivilege. Is it assigned in Local Security Policy?"
+    exit 1
+}
+Write-Host "SeAssignPrimaryTokenPrivilege enabled: $result"
+
+# TODO: Launch your Coral agent here.
+# Example (Jenkins agent): java -jar agent.jar -url <jenkins-url> -secret <secret> -name <agent-name> -webSocket -workDir <work-dir>
+```
+
+> [!NOTE]
+> This template is a starting point. The `AdjustTokenPrivileges` block is generic and reusable. The agent-launch portion at the bottom **must be adapted to your deployment** — different teams run different Coral agent binaries with different arguments. Some teams also need additional pre-launch steps such as mounting a UNC share (`net use Z: \\server\share`) for workflows that depend on shared storage — add those steps before the agent-launch call as needed.
+
+### Admin verification
+
+After setting up the service or scheduled task, verify the privilege is active in the agent's session:
+
+```powershell
+whoami /priv | findstr SeAssignPrimaryTokenPrivilege
+```
+
+Expected output:
+
+```
+SeAssignPrimaryTokenPrivilege    Replace a process level token    Enabled
+```
+
+If the output shows `Disabled` or the privilege is not listed at all, review the [UAC Token Filtering](#uac-token-filtering-important-gotcha) section and confirm the agent is running as a service, scheduled task with highest privileges, or via the `start-coral-agent.ps1` script.
+
+---
+
+## For Users: Verifying Your Host
+
+### What to ask your admin
+
+If your workflow uses `coral.actions/run-as` on a Windows host and you want to confirm the host is ready, ask your machine administrator to verify the following. Paste this into a ticket or chat:
+
+1. Confirm the service account identity running the Coral agent on the target host.
+2. Confirm `SeAssignPrimaryTokenPrivilege` shows **`Enabled`** in the Coral agent's session, using `whoami /priv`.
+3. Confirm the Coral agent is running as a **Windows service** OR as a **scheduled task with "Run with highest privileges"** — not as an interactive RDP/cmd session.
+
+### Smoke-test workflow
+
+Before relying on impersonation in a production workflow, run this minimal workflow against the target Windows host to verify end-to-end that impersonation is working:
+
+```yaml
+jobs:
+  verify-impersonation:
+    runs-on: null  # Target the Windows host with your resource configuration
+    coral.actions/run-as: <target-service-account>
+    steps:
+      - name: Verify identity
+        run: whoami
+```
+
+**Expected result**: The `Verify identity` step prints `<target-service-account>` (or a domain-qualified form like `NA\<target-service-account>`) in the workflow log. If you see the Coral agent's account name instead of the target account, impersonation is not working.
+
+### If it fails
+
+If the smoke test fails, consult the [Troubleshooting section of Run-As Impersonation](./run-as-impersonation#troubleshooting) for Windows-specific failure modes (missing privilege, disabled privilege, invalid credentials, missing Vault secret) and resolution steps.

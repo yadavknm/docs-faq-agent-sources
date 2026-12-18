@@ -1,0 +1,63 @@
+---
+title: GitHub Check Run Post Actions
+---
+
+# {frontmatter.title}
+
+Coral can report workflow progress and results back to GitHub as **check runs** on the pull request or commit that triggered the workflow. Check runs appear in the GitHub checks list, so you can see the state of your Coral workflow without leaving GitHub.
+
+## Overview
+
+GitHub check run reporting is configured with the **CheckRun** post action on a GitHub source. Each configured checker creates one check run on the commit the evaluation request targets.
+
+To enable it, open the workflow, select the GitHub source, and turn on **Post back results?** under **Post-Actions**. See [Workflow Creation](/coral/continuous-integration/getting-started/workflow-creation) for more information about configuring sources and post actions.
+
+## Which Commits Are Reported
+
+Check runs are posted for GitHub assets that have a revision and a change URL. This includes:
+
+- GitHub pull requests, including pull requests from forks
+- Branch and push updates
+- GitHub check runs used as triggers
+
+Requests for non-GitHub sources do not create GitHub check runs.
+
+## Check Run Lifecycle
+
+A check run moves through the following states as the evaluation request progresses.
+
+| Stage | GitHub check run | Details |
+|-------|------------------|---------|
+| Request is queued | **Queued** | Shows **⏳ Queued** and links to the workflow in Coral. |
+| Workflow is dispatched and running | **In progress** | Set when the workflow run starts. Shows the workflow run status and links to the run in Coral. Step results are not shown yet. |
+| Workflow finishes | **Completed** | Updated once when the root workflow run reaches a terminal state. Shows the conclusion (**success** or **failure**), the final workflow status, and the step results. |
+
+Coral does not refresh the check run as each job or step finishes. While the workflow is running, the check run stays **In progress** with the status it had at dispatch. Open the workflow run in Coral to see live step progress.
+
+### Queued Check Runs
+
+When an evaluation request for a GitHub commit is queued, Coral posts a queued check run on that commit. This lets you see that Coral has accepted the change before the workflow starts. Coral posts one queued check run for each configured checker.
+
+Queued check runs are only posted for requests that are still waiting in the queue. A late or repeated notification does not overwrite the result of a request that has already started or finished.
+
+### Requests That End Before a Workflow Run Starts
+
+A queued check run is always closed with a final result, so it does not stay in the **Queued** state:
+
+- **Launch failed**: If Coral cannot launch the workflow, the check run is completed with the **failure** conclusion and the summary **Launch failed**.
+- **Removed from queue**: If a waiting request is removed, the check run is completed with the **cancelled** conclusion and the summary **Cancelled**. Requests that have already started are not cancelled by this step.
+
+## Failure Handling
+
+Coral reports check run problems without stopping the workflow:
+
+- If GitHub rejects or fails one check run update, Coral logs the error and continues with the other checkers and requests.
+- Check run failures never block a workflow from being queued or dispatched.
+
+If a check run is missing or looks stale in GitHub, check the workflow run in Coral first. If the workflow run is up to date, contact your Coral administrator with the workflow name, the commit SHA, and the check run link.
+
+## Related Pages
+
+- [Retry a Coral Evaluation from a GitHub Check Run](/coral/continuous-integration/features/github-check-run-requested-actions)
+- [Gerrit Post Actions Customization](/coral/continuous-integration/features/gerrit-source-post-actions)
+- [Request and Workflow Runs](/coral/continuous-integration/getting-started/workflow-runs)

@@ -1,0 +1,80 @@
+---
+title: Axiom Integration
+---
+
+# {frontmatter.title}
+
+Axiom tests can be configured to run using the **_Axiom Test_** workflow template within a parent workflow that supports tests, such as the **_Build_** or **_Patch_** workflow templates. Axiom integration enables validation of Meta/Image/Partition/Generic Build artifacts using Axiom as part of the CI pipeline. Coral also supports **multiple Axiom tests** within the same workflow.
+
+---
+
+## Launching Axiom Tests using the Build Workflow
+
+To run Axiom tests in the standard **_Build_** workflow template:
+
+1. Select the **_Build_** workflow template.
+2. Click on **_tests_** and add child workflows for launching Axiom tests.
+
+![Build workflow](../../../../images/axiom_integration/build_workflow_axiom_test.gif)
+
+---
+
+## Axiom Test Configuration Options
+
+The **_Axiom Test_** template provides a set of configuration inputs that control how artifacts are passed to Axiom and how tests are executed.
+
+| **Axiom Test Field Name** | **Description** | **Requirement** |
+|---------------------------|-----------------|-----------------|
+| **Workflow Task Timeout** | Task Timeout in minutes. | Optional |
+| **Is Test Gated** | When enabled, the workflow is success if Axiom test results pass; otherwise, it fails. | Optional |
+| **Test Artifact Type** | Type of artifact being validated. Options: _Meta_, _Image_, _PartitionOverride_, _Generic Build_. | Required |
+| **Product Name** | Name of the software product defined in the Axiom trigger. Used to match and validate the correct artifacts. | Required |
+| **Variant** | Variant value configured in the Axiom Trigger page. Helps match only relevant triggers. Variant is used as Label and required when type is Generic build (e.g., `LA_adreno_core_sm8650_LA.VENDOR`). | Optional |
+| **Meta Build artifact windows path** | Windows filer location of the Meta Build artifact. Axiom overrides its Meta Build path with this value. | Required |
+| **Software Image** | Name of the PCM software image defined in the Axiom trigger. | Optional |
+| **Partition Name** | Name of the partition to override in test specification. | Optional |
+| **Partition Override Suffix Path** | Partition Override Suffix Path append to the end of the artifacts path. | Optional |
+| **Partition Container Name** | Name of the partition to override in test specification. | Optional |
+| **Test Image Build Path (Windows)** | Windows filer location of the Image Build artifact. Axiom uses this to override the image path. | Optional |
+| **Generic Build Type** | Type of the generic build artifact. Options: _techpack_, _graphics_, _camera_, _wlan_. Required when artifact type is _Generic Build_. | Conditional |
+| **Overall Axiom Test Timeout** | Maximum allowed time for the Axiom test step. Prevents stalled or long‑running tests. | Required |
+| **Test Purpose** | Describes the intent/priority of the test: _Lookahead_, _Preflight_, _Release_, _Workspace_, _Scheduled_. | Optional |
+| **Test Build Branch** | The build branch used by development teams; helps Axiom match triggers. | Optional |
+| **Meta Build Name for Tests** | Name of the MetaBuild to load on the device during test execution. | Optional |
+| **Max Failures Allowed for Tests** | Maximum failures permitted before marking the test as failed. | Optional |
+| **Component** | Component name configured in the Axiom trigger to validate artifacts. | Optional |
+| **Dynamic Custom Parameters for Axiom Test** | Additional custom parameters passed to Axiom. | Optional |
+| **Test Target** | Identifier for the target test configuration. | Optional |
+| **Test Target Hardware** | Required hardware configuration for the test. | Optional |
+| **Image for Meta Update in Test** | Image used to update metadata during Axiom testing. | Optional |
+| **Update Meta On Same Site** | Update only when meta build is on the same site as the copy destination. | Optional |
+
+---
+
+## Running Axiom Tests in the Patch Workflow
+
+Axiom Tests can also be configured in **_Patch Build Workflow_**, which is ideal for validating hotfix builds.
+
+To configure Axiom Tests in the Patch workflow:
+
+1. Select the **CRM Patch Build** workflow template.
+2. Add an **Axiom Test** child template.
+3. Configure the test parameters just as you would in the Build workflow.
+4. Similarly, multiple tests can also be added.
+
+
+![Patch Build workflow](../../../../images/axiom_integration/patch_build_workflow_axiom_test.gif)
+This attaches Axiom validation to the patch build pipeline, allowing test execution immediately after the patch output is generated.
+
+---
+
+## Summary
+
+You can run Axiom Tests within:
+
+- **Build Workflows** — for full-build artifact validation  
+- **Patch Workflows** — for incremental/patch-level artifact validation  
+
+Both workflows support identical Axiom configuration inputs and follow the same execution model.
+
+

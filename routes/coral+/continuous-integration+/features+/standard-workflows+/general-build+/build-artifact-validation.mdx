@@ -1,0 +1,77 @@
+---
+title: Build Artifact Validation
+---
+
+
+# {frontmatter.title}
+
+Coral supports automatic validation of build artifacts to ensure that all expected binaries and output files are generated during the build process.
+
+## Overview
+
+Build Artifact Validation automatically verifies that all expected binaries exist in the build workspace after a build completes.
+
+**Key Behaviors:**
+
+- If all required binaries are present, the build is marked successful
+- If any binaries are missing, the build is marked failed
+- Artifacts are validated using exact file paths
+
+## How to Configure Expected Artifacts
+
+To set up artifact validation, open the inputs section of the build template in your workflow. In the Build group, you can see a tags field labeled **Expected Artifacts Path**.
+
+![Expected Artifacts Path Field](../../../../images/expected-artifacts-path-field.png)
+
+### Adding Artifact Paths
+
+1. Click in the **Expected Artifacts Path** field
+2. Enter the relative path to your artifact (e.g., `out/bin/firmware.elf`)
+3. Press Enter to add the path as a tag
+4. Repeat for additional artifacts
+
+**Supported path formats:**
+
+```
+out/bin/firmware.elf
+build/output/audio.bin
+%WORKSPACE_DIR%/dist/version.txt
+```
+
+**Note:** Wildcard patterns (e.g., `*.txt`, `out/bin/*.elf`) are not supported. Each artifact must be specified with its exact path.
+
+## Validation Process
+
+### 1. Pre-Build Cleanup
+
+The system removes existing artifacts from previous builds to ensure clean validation.
+
+### 2. Build Execution
+
+Your build command runs and generates the output artifacts.
+
+### 3. Post-Build Validation
+
+The system verifies each expected artifact exists:
+
+```
+INFO Expected artifact expectedartifacts.txt was found.
+INFO Expected artifact expectedartifacts2.txt was found.
+INFO All expected artifacts were found, artifact validation succeeded.
+INFO Exit code validation succeeded.
+```
+
+![Build Validation Logs](../../../../images/build-validation-logs.png)
+
+## Validation Failure
+
+If any expected artifact is missing, the build fails:
+
+```
+EROR Expected artifact expectedartifacts.txt does not exist.
+EROR Expected artifact expectedartifacts2.txt does not exist.
+INFO Exit code validation succeeded.
+EROR Validation failed, returning exit code 1.
+```
+
+![Validation Failure Logs](../../../../images/validation-failure-logs.png)

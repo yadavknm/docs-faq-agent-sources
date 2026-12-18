@@ -1,0 +1,54 @@
+---
+title: Service Builds
+---
+
+# Service Builds
+
+Coral has a specialized workflow template to automate the CI/CD process for Service Tasks which is used by Service Manager and QPM applications via Cirrus APIs. This document explains how Service Builds work internally.
+
+## Cirrus Task Creation
+
+### Step-by-Step: Creating a Cirrus Task
+
+1. **Select Projects/CRs:** The CEs/Tech team uses the QPM UI to select projects or change requests (CRs) that require changes.
+2. **Create Service Task:** This action creates a _Cirrus Task_, which is a specialized Coral CI workflow.
+3. **Branch Creation:** Cirrus automatically creates service branches for all required projects and the base Software Image manifest repo.
+4. **Branch Protection:** Service Task branches are protected to prevent accidental deletion.
+5. **Naming Convention:** Service branches follow the format: `servicetask/<SoftwareImageName>/<ServiceTaskId>` (applies to both component project repos and manifest repos).
+
+![ServiceTask Workflow](../../../images/st-workflow.png)
+
+## Change Submission
+
+### Pushes on Service Branch
+
+After a Cirrus Task is created, changes can be pushed to the service branches for component project repositories (GitHub or Gerrit). When a change is pushed:
+
+- The build is automatically queued.
+- If automatic build triggers are enabled, the workflow launches on the push event.
+
+### Cherry-picking Changes (Gerrit Only)
+
+For Gerrit projects, in addition to the direct pushes on the service branch, you could use the _remote upload_ option to automatically cherry-pick changes onto the service branch. After Cirrus cherry-picks changes provided via QPM UI onto the appropriate service task branch, it will launch the build workflow with the updated manifest.
+
+![Manifest Update](../../../images/st-manifest-update.png)
+
+## Automatic Build Triggers
+
+Builds can be automatically triggered when changes are submitted to service branches. To enable this:
+
+- **Gerrit Projects:** Configure webhooks. See [Gerrit Webhooks](../../getting-started/gerrit-webhook-configuration).
+- **GitHub Projects:** Install the required GitHub Apps. See [GitHub Apps](../../getting-started/github-app-installation).
+
+## Email Notifications
+
+Cirrus sends email notifications to asset owners and the notification list associated with each Cirrus Task. Notification events include:
+
+- **Cirrus Task Branched:** Cirrus Task successfully branched; includes branch path for CR fixes.
+- **Cirrus Task Ready:** System ready to evaluate changes on the Cirrus Branch.
+- **Build Running:** Build started (seed build and change evaluation builds).
+- **Build Success:** Build completed successfully.
+- **Build Failure:** Build failed.
+- **Branching Failed:** Branch creation failed (e.g., unsupported base build or system error).
+- **Build Error:** Unexpected error during build.
+- **Cirrus Task Expired:** Task expired; no further builds or change evaluations.

@@ -1,0 +1,89 @@
+---
+title: Shadow Validations
+---
+
+# {frontmatter.title}
+
+QSWAT team has been working on Coral — a unified CI/Workflow system designed to simplify and enhance your development experience. Coral is now entering validation phase for PW Git (Component CI).
+
+---
+
+## 🎯 What
+
+**Shadow validation for Coral** — your Package Warehouse Git components will run builds on **both PW & Coral in parallel** for selected components, allowing you to experience Coral without any disruption to your current workflows.
+
+This means:
+- Your existing PW builds continue running as usual
+- Coral builds run simultaneously in the background for selected components
+- Zero impact to your current development process
+- Opportunity to validate Coral CI before full migration
+
+---
+
+## 📅 When
+
+| Phase | Timeline |
+|-------|----------|
+| **Shadow Validation of Git Components** | April 2026 |
+| **Coral Migration** | May–July 2026 |
+
+---
+
+## 💡 Why
+
+Coral provides a **unified CI solution** for all Git-based workflows (Gerrit & GitHub), delivering:
+
+- **Improved Reliability**: Modern, cloud-native architecture
+- **Streamlined Pipeline**: Consistent experience across all integration stages
+- **Better Performance**: Optimized workflow execution
+- **Future-Ready**: Consolidates legacy systems (PW/ARIS/LINT/Tiberium)
+
+Electric Commander would be deprecated in early 2027.
+
+---
+
+## 📊 Impact
+
+**All teams using Package Warehouse Component CI will transition to Coral.**
+
+Shadow validation ensures:
+- ✅ Zero disruption to current workflows
+- ✅ Validation of Coral functionality before migration
+- ✅ Smooth transition with team feedback incorporated
+- ✅ Continuous support throughout the migration process
+
+---
+
+## 🚨 Action Required
+
+> **IMPORTANT: Action needed by February 28, 2026**
+
+To validate your PW components in Coral, please **select a few components** owned by your team for shadow validation.
+
+### Why Component Selection is Needed
+Due to resource constraints of running builds concurrently in both systems, not all components can be included in shadow validation. We need your input to ensure the most critical components are tested.
+
+### What You Need to Do
+1. Review the [pw-git-components.xlsx](https://qualcomm-my.sharepoint.com/:x:/p/sabarik_qti/IQBFFT5EbOylT5vlFcLI8z9QAVarzl1AhcD51BUBkjEcrrk?e=b5CImP&wdLOR=cB18F1A04-028D-2E4A-BB63-96547A06FAB0) spreadsheet
+2. Identify a small set of components owned by your team (recommended a maximum of 3 components per tech tech team)
+3. Mark your selections in the spreadsheet (as shown below)
+4. Save your selections by **February 28, 2026**
+
+![coral_public_ci](../../../images/migration/shadow-candidate-selection.gif)
+
+### Selection Criteria
+Consider PW components that:
+- Are actively maintained and frequently built
+- Represent typical build patterns for your team
+- Have complex or unique CI requirements of your team
+
+### What happens during Shadowing 
+During the shadowing phase, existing Package Warehouses will continue to evaluate changes and merge as usual, while Coral runs in pretend mode, skipping the merge step. This allows teams to validate the builds and get familiarized with the system.
+
+---
+
+## 📚 More Information
+
+Visit [go/coraldocs](http://go/coraldocs) for full details and documentation.
+
+**Questions?** Reach out to the [Coral team](mailto:coralhelp@qti.qualcomm.com?cc=sabarik@qti..qualcomm.com&subject=PW%20Git%20Coral%20Migration&body=Team%20Name%3A%20%3CSpecify%20your%20team%20name%20here%3E).

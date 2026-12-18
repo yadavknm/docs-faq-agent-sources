@@ -1,0 +1,54 @@
+---
+title: Git FindCR
+---
+
+# {frontmatter.title}
+
+## Summary
+
+The Git FindCR service handles various code churn metric gathering and reporting activities. Contact `qswat.gt.dev` to reach the team.
+
+## FAQ
+
+### Why am I encountering HTTP 422 from the FindCR API?
+
+FindCR cannot provide metrics for eCRM builds because the metrics don't exist. This is due to the use of orphan changes pulled in on top of a given baseline build.
+
+For the baseline build and the list of CRs pulled in on top of the baseline, see the file `build_tree_details.txt` in the `LINUX/android/release_notes` directory from the build.
+
+## Health Status
+
+Refer to the Splunk dashboard: [FindCR Health (Splunk)](http://go/findcrdashboard).
+
+## FindCR API
+
+See [REST APIs](./rest-apis) for the full list of web service APIs, along with request and response examples.
+
+### Applications
+
+Here are some applications which leverage the FinCR APIs.
+
+**Release Workflow Management**
+
+- Manage CR progression (CSDS)
+- Provide CR fix status for release notes (CR Discovery/QPM)
+- Determines AU and component tags associated with a commit (Gerrit Included-In/Tech teams)
+
+**Support for Blacklisting**
+
+- Generates AU VF files with hashes of every git-tracked file in a release to help the Blacklisting team control and validate software components
+
+**Metrics and Analytics**
+
+- Computes SLOC metrics and makes Gerrit change data available in ODS
+
+## How to Address Built CRs Reported as "InProgress" by FindCR
+
+**Problem:** FindCR (QSWAT) may report some CRs as `InProgress` even though the SIR status is `Built` and development is complete. Consequently, customer "fixed CR" reports will not list these `InProgress` CRs. All tools producing external reports for CRs fixed in a release rely on FindCR.
+
+**Why it works this way:** FindCR response data is accurate and considered authoritative, while Orbit SIR records are not expected to be fully accurate and, in some cases, may not exist at all. The Git FindCR implementation gets the Gerrit change-ids corresponding to a software image when an image build is provided as input. If a change-task corresponding to the image is not found, it looks for a change-task corresponding to its parent image (and the parent's parent, until it hits a mainline or no parent is found) and gets the Gerrit change-ids from it. If the parent image is also not found, it does a union of Gerrit change-ids across all SIRs in a CR (ignoring change-ids corresponding to merge commits) and reports the status as `InProgress` for a particular SIR if one or more change-ids is not found in the build. For example, if two fixes were put in the parent while only one was propagated to the child for some reason, FindCR will report that CR as `InProgress` for the child even though the SIR status is `Built`.
+
+This disconnect causes issues, so use one of the two options below to address it:
+
+1. Ignore the missing change-ids reported by FindCR.
+2. Propagate the missing change-ids.

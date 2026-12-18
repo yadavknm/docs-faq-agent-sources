@@ -1,0 +1,419 @@
+---
+title: Workflow Templates
+---
+
+## Introduction
+
+Coral Workflow is a configurable CI/CD automation platform which can be used to create reusable, repeatable jobs.
+Internally, Coral Workflow relies on the WAAS (Workflow as a Service) ecosystem in order to launch and run jobs.
+
+### What Is WAAS
+
+WAAS or Workflow as a Service is a workflow orchestration platform optimized for running workflows and other CI/CD automation within Qualcomm.
+
+> It is a platform composed of many tools, applications and services that gives users a super fast, highly resilient, highly scalable, always available build automation system. A platform independent REST interface allows you to quickly orchestrate your build process without needing to worry about environments or dependencies.
+
+By using the WAAS ecosystem, you can gain access to:
+
+- Runners for cloud (AWS) resources as well as setup options for onprem hosts. The networking and security for use within Qualnet is compliant, allowing you to request and run simply by configuring a workflow.
+- Options to configure a workspace or request an existing workspace for incremental build.
+- Docker compose configuration for workflow jobs + steps, as well as detailed telemetry about metrics and live log streaming / storage.
+- Prebuilt steps that can be leveraged to save time such as `PerforceSync` or `CopyWorkspaceArtifacts` for distribution.
+- File realization and fully featured secrets management with application based labelling and ownership.
+- All the other standard workflow features such as parallel jobs and complex job/step dependency chaining.
+
+Coral Workflow leverages the features that WAAS ecosystem provides in order to support the complex use cases for CI/CD within Qualcomm.
+
+See [WAAS Documentation](../WAAS) for more details about what WAAS is capable of as well as more technical documentation.
+
+### How To Define Workflows
+
+Workflows are defined through YAML CI files. They can be created anywhere in a repository which has been integrated with the QSWAT CI GitHub application.
+Coral Templates is designed to be an improvement over an existing CI system "GitHub Actions" and follows a majority of the specifications defined within their documentation.
+The key advantage is that Coral Templates are VCS independent and Qualcomm first in design, exposing the key unique features of the WAAS platform as new options within the workflow syntax.
+
+#### About YAML Syntax
+
+You must create a YAML file to define an Coral Workflow. YAML files must either have a `.yaml` or `yml` extension.
+[Learn about YAML Here](https://learnxinyminutes.com/yaml/).
+
+#### Template Schema
+
+The files or "templates" are mostly aligned with the syntax of [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#about-yaml-syntax-for-workflows).
+Please pay attention to the specifications defined here as the form the baseline for the schema behind the Coral Template syntax.
+
+#### Why Build On GitHub Actions Spec
+
+As there is a wide initiative to move code to GitHub / Git, a lot of emphasis is put on git-based CI/CD platforms.
+
+The choice to build on top of "GitHub Actions" was obvious as it lets users leverage:
+
+- An existing knowledgebase and experience with a very popular CI/CD system for git (more resources available and reduce the time new developers take to learn the template specifications).
+- Feature parity exposes the ability to directly lift existing users from their "GitHub Actions" CI/CD to Coral Workflows without any changes in configuration.
+- A vetted and popular specification which has been with the open-source developer community for a long time and has gone through feedback.
+- Potential support for open-source compilation due to shared CI/CD system.
+- Future ability to reuse an existing marketplace for preconfigured actions and expanding the selection of available workflow actions.
+
+### Launching Workflows
+
+Once a workflow is defined within a GitHub repository, it can be launched via API in [Workflow Templating API](Api_Spec).
+
+Launched templates will have a corresponding `Workflow ID`, which is tracked internally.
+A get workflow API can be called to retrieve the current status of the workflow (including all jobs and steps).
+
+Future support for event-based triggers and status update notifications are planned.
+
+## Quickstart
+
+To get started with preconfigured workflows, browse through the list of templates in the `starter-workflows` repository.
+For more information please see [Further Resources](#Further_Resources).
+
+## Examples
+
+### 1. Hello World
+
+#### 1.1 Cloud Workflow
+
+**Description:** Basic workflow demonstrating Coral Actions syntax with workflow job running in AWS cloud environment.
+
+**Key Features:**
+- Configurable message input
+- AWS cloud compute provider
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        default: "Hello, World!"
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  hello:
+    steps:
+      - run: echo "${{ inputs.message }}"
+```
+
+---
+
+#### 1.2 On-Premise Workflow
+
+**Description:** Example workflow configured to run on Qualcomm's on-premise infrastructure with customizable system specifications.
+
+**Key Features:**
+- On-premise Qualcomm infrastructure
+- Configurable OS, site, and architecture
+- Qualnet containment environment
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: string
+        default: Ubuntu22.04.2
+      site:
+        type: string
+        default: SanDiego
+      architecture:
+        type: string
+        default: AMD64
+      message:
+        type: string
+        default: "Hello, World!"
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: Qualcomm
+        containment: Qualnet
+        site: ${{ inputs.site }}
+        os: ${{ inputs.os }}
+        architecture: ${{ inputs.architecture }}
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  onprem-job:
+    steps:
+      - run: echo "${{ inputs.message }}"
+```
+
+---
+
+### 2. Cloud Instance Customization
+
+**Description:** Demonstrates how to configure custom compute resources for cloud workflows by specifying minimum memory requirements.
+
+**Key Features:**
+- Custom memory allocation (minimum-memory-gb)
+- AWS cloud provider configuration
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      minimumMemory:
+        type: number
+        default: 16
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.minimumMemory }}
+        provider: AWS
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  compute-job:
+    steps:
+      - run: echo "Cloud job"
+```
+
+---
+
+### 3. Workspace Configuration
+
+**Description:** Shows how to configure custom workspace size and throughput settings for optimized performance in cloud environments.
+
+**Key Features:**
+- Configurable workspace size (size-gb)
+- Adjustable throughput settings (throughput-in-mibps)
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceSizeInGB:
+        type: number
+        default: 20
+      throughputInMibps:
+        type: number
+        default: 500
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+        throughput-in-mibps: ${{ inputs.throughputInMibps }}
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  cloud-job:
+    steps:
+      - run: echo "Running in workspace with ${{ inputs.workspaceSizeInGB }}GB and through-put ${{ inputs.throughputInMibps }}"
+```
+
+---
+
+### 4. Multi-Job Workflows
+
+#### 4.1 Sequential Job Execution
+
+**Description:** Demonstrates job dependency chains where jobs execute one after another in a specific order.
+
+**Key Features:**
+- Job dependency management with `needs` keyword
+- Sequential execution flow (build → test → deploy)
+
+**Execution Flow:** `build-job` → `test-job` → `deploy-job`
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        type: string
+        default: Coral-CI
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+  coral.actions/configuration:
+    application: ${{ inputs.application }}
+
+jobs:
+  build-job:
+    steps:
+      - run: echo "Building application"
+
+  test-job:
+    needs: build-job
+    steps:
+      - run: echo "Running tests"
+
+  deploy-job:
+    needs: test-job
+    steps:
+      - run: echo "Deploying application"
+```
+
+---
+
+#### 4.2 Parallel Job Execution
+
+**Description:** Shows how to run multiple jobs simultaneously.
+
+**Execution Flow:** All jobs run simultaneously
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        type: string
+        default: Coral-CI
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+  coral.actions/configuration:
+    application: ${{ inputs.application }}
+
+jobs:
+  parallel-job-1:
+    steps:
+      - run: echo "Running parallel job 1"
+
+  parallel-job-2:
+    steps:
+      - run: echo "Running parallel job 2"
+
+  parallel-job-3:
+    steps:
+      - run: echo "Running parallel job 3"
+```
+
+---
+
+#### 4.3 Reusable Workflow Integration
+
+**Description:** Demonstrates how to call a reusable workflow with parameterized inputs.
+
+```yaml
+on:
+  workflow_call:
+    inputs:
+      provider:
+        type: string
+        default: Qualcomm
+        required: true
+      containment:
+        type: string
+        default: Qualnet
+        required: true
+      site:
+        type: string
+        default: SanDiego
+        required: true
+      os:
+        type: string
+        default: Ubuntu22.04.1
+        required: true
+      architecture:
+        type: string
+        default: AMD64
+        required: true
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  reusable-job:
+    uses: qcom-eng-qswat-sandbox/CoralWorkflowTemplatesTest/example/reusable-template-onprem.yaml@b5e7518b24f0d6877da584595149469301326c23
+    with:
+      provider: ${{ inputs.provider }}
+      containment: ${{ inputs.containment }}
+      site: ${{ inputs.site }}
+      os: ${{ inputs.os }}
+      architecture: ${{ inputs.architecture }}
+```
+
+---
+
+### 5. Artifact Management Workflow
+
+**Description:** Demonstrates the usage of CopyWorkspaceArtifacts action to transfer build artifacts.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      archive.with:
+        type: string
+
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        provider: AWS
+  coral.actions/configuration:
+    application: Coral-CI
+
+jobs:
+  build:
+    steps:
+      - run: echo "executing some script which generates files."
+  
+  archive:
+    needs: build
+    steps:
+      - uses: "!WAAS/CopyWorkspaceArtifacts"
+        with: ${{ inputs.archive.with }}
+```
+
+#### Required Input Configuration
+
+Above template requires the following JSON configuration to specify artifact handling parameters:
+
+```json
+{
+  "source": "path to the template",
+  "values": {
+    "archive": {
+      "with": {
+        "artifacts": [
+          {
+            "artifactName": "default",
+            "type": "CopySpec",
+            "regexes": ["^(?!.*\\\\.log$).*"],
+            "prefixes": [],
+            "expirationInMinutes": 30,
+            "tags": []
+          }
+        ]
+      }
+    }
+  }
+}
+```
+
+## Further Resources
+
+- [Workflow Syntax For Coral Workflow](./syntax)

@@ -1,0 +1,86 @@
+---
+title: Workflow Overview
+---
+
+# {frontmatter.title}
+
+Every CSI workflow in Coral is made up of two workflow templates:
+the Execution Flow and the Build Flow.
+The Execution Flow is the main, top level workflow template,
+while the Build Flow is a sub-workflow used by the Execution Flow's build job,
+which can fan out into multiple Build Flow sub-workflows,
+one per Software Image Client being built.
+
+## Searching for a CSI Workflow
+
+To view a CSI workflow in the Coral UI,
+first navigate to the Coral UI at go/coral
+or https://qswat.qualcomm.com/coral/organizations.
+All CSI workflows are stored under the MPSS org,
+which can be searched for from the main Coral page.
+
+![Org Search](./images/org_search.png)
+
+From the MPSS org page you can search for workflows by name.
+All workflows will be named "csi-\<image name\>",
+so you should be able to find the workflow for an image
+by just searching the name of the image.
+In the tab labelled Yours, only workflows you are an owner on will be shown.
+In the tab labelled All, all workflows in the org will be displayed.
+Select the workflow to view its run history.
+
+![Workflow Search](./images/workflow_search.png)
+
+From this page you will be able to [view details](./workflow-run-details)
+of a specific workflow run,
+modify the
+[inputs](./workflow-configuration/workflow-template-inputs)
+of the workflow,
+or
+[configure sources](./workflow-configuration/sources-and-triggers)
+of the workflow.
+
+## Execution Flow
+
+The Execution Flow performs the following steps:
+
+- Collects the Perforce jobs and Software Component revisions
+    associated with the change lists being evaluated.
+    Perforce jobs are collected because a job can link to an Orbit Change Request,
+    and both Change Requests and Component revisions are later sent to external
+    services as part of the workflow.
+- Collects the Orbit Change Requests and Change Tasks
+    associated with the jobs and components being evaluated.
+- Runs the [Build Flow](#build-flow) for each client configured on the workflow.
+- If all gating builds succeed, moves the associated Change Tasks to a devcomplete state
+    and submits the collected Component revisions to ARIS.
+    Whether these two actions actually occur depends on both the
+    [workflow's inputs](./workflow-configuration/workflow-template-inputs)
+    and the
+    [devcomplete/submission configuration](./workflow-configuration/devcomplete-revisions-notifications).
+- Sends a notification email once the workflow completes, whether it succeeds or fails.
+    On success, the email includes details of any Change Tasks moved to devcomplete
+    and any Component revisions submitted.
+    On failure, the email includes relevant snippets from the build logs
+    identified by the log analyzer.
+    This notification is a separate mechanism from the
+    [workflow bring up email](./workflow-bringup),
+    and who receives it is governed by the
+    [notification configuration](./workflow-configuration/devcomplete-revisions-notifications)
+    and the Coral workflow configuration.
+
+![Execution Flow Graph](./images/execution_flow_graph.png)
+
+## Build Flow
+
+For each client, a Build Flow sub-workflow performs the following steps:
+
+- Syncs all sources for the client and creates a manifest file for the build.
+- Attempts to run the build.
+- If the build fails, runs a log analyzer against the failed build
+    to identify relevant snippets of the build output.
+    These snippets are included in the Execution Flow's failure notification email
+    and are also visible in the job's logs, but are not otherwise displayed
+    on the [workflow run details page](./workflow-run-details).
+
+  ![Build Flow Graph](./images/build_flow_graph.png)

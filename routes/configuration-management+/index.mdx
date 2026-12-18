@@ -1,0 +1,47 @@
+---
+title: Configuration Management
+---
+
+# {frontmatter.title}
+
+## Product Configuration Management (PCM)
+
+PCM serves as the single source of truth for defining Software Products (SP), Software Images (SI), and Software Components across QCT. This comprehensive configuration management system establishes standardized taxonomies and relationships between software elements, ensuring consistency and reliability across the entire software development lifecycle. The data maintained in PCM drives downstream systems and CI flows, enabling efficient software delivery processes.
+
+### Mission Statement
+
+The goal of PCM is to provide accurate and reliable Taxonomy data to the organization. Additionally, to centralize the creation, distribution, permissions, and quality control of QCT engineering master data and the processes surrounding management of that data.
+
+The PCM database is the central source of truth for the definition of every software component, image, product and product family. This data is used by all other systems for consistent data
+driven software production.
+
+![pcm-diagram](images/pcm-diagram.png)
+
+### Data Governance
+
+Data Governance represents a set of processes to ensure that important data assets are formally managed throughout the enterprise. Data governance ensures that data can be trusted and that people can be made accountable for any adverse event that happens because of low data quality.
+
+PCM owns the governance process around the data owned by appropriate businesses. It's goal is to implement governance process by providing:
+
+- Automated workflow processes
+- Tooling to visualize definitional data
+
+### Key Problem Domains
+
+| Domain                        | Problem                                                                                               | Solution                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Master Data Management        | Business critical information defining plan either scattered around or not written down.              | Provide central location for writing down plan (PCM) and enforcement surrounding delivery of that plan. |
+| Data Accessibility            | Critical engineering data is not easily accessible to outside systems.                                | Provide platform for accessing PCM data through various mechanisms (ODS, Web Services).                 |
+| Process Automation            | Manual processes would make it difficult to introduce workflow enhancements.                          | Create tooling to enable self-service while maintaining control over permissions, quality, and process. |
+| Configuration Management      | Data is not under full configuration management making reproducibility and change tracking difficult. | Introduce CM concepts like versioning and auditing.                                                     |
+| Integrated Transactional Data | Data produced from critical engineering systems remain isolated.                                      | Provide location for integrated data and business intelligence platform (ODS).                          |
+
+## Polaris
+
+Polaris is the web application and API suite that implements PCM. It provides the primary user interface and service layer used by teams across QCT to define and manage:
+
+- Product/Image/Component Metadata
+- Configuration Details (i.e, Flags, Ownership, Source Control, etc.)
+- Version Control
+
+Through Polaris, teams can efficiently manage complex relationships between software components, software images, and software products, ensuring that all downstream systems operate with accurate and consistent configuration data.

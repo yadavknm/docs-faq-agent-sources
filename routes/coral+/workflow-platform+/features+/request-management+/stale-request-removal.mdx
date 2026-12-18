@@ -1,0 +1,66 @@
+---
+title: Stale Request Removal for Gerrit and GitHub Changes
+---
+
+# {frontmatter.title}
+
+When a newer Gerrit PatchSet is submitted, or a new commit is pushed to a GitHub pull request, for a change that already has a queued evaluation request, Coral automatically removes the older request from the queue. This keeps the queue clean and ensures only the latest change is evaluated.
+
+---
+
+## How It Works
+
+When a new evaluation request is submitted for a Gerrit change or GitHub pull request that already has a queued evaluation request:
+
+1. Coral identifies all queued evaluation requests containing an older PatchSet or commit for the same change
+2. The older evaluation requests are **removed** from the queue
+3. The new evaluation request with the latest PatchSet or commit is queued
+
+> **Note:** Removal applies regardless of whether the older evaluation request is paused or locked. Paused and locked requests are still removed when a newer PatchSet or commit arrives.
+
+---
+
+## Multi-Change Evaluation Requests
+
+An evaluation request can contain multiple Gerrit changes. In this case, the evaluation request is only removed when **all** changes in the request have newer PatchSets.
+
+If only some of the changes have newer PatchSets, the evaluation request remains in the queue.
+
+---
+
+## Exceptions
+
+### Mixed-Source Evaluation Requests
+
+Removal does **not** apply to evaluation requests that contain both Gerrit and GitHub changes. A GitHub-only evaluation request will not remove an evaluation request that contains both Gerrit and GitHub changes. Both evaluation requests remain in the queue.
+
+### User-Batched Requests
+
+Evaluation requests that have been manually batched by a user are **exempt** from automatic removal. Even if all changes in a batched request receive newer PatchSets or commits, the batched request remains in the queue.
+
+This preserves the user's explicit intent when grouping requests together. See [Request Batching](/coral/workflow-platform/features/request-management/request-batching) for more details on batching.
+
+---
+
+## Dependency Cascading
+
+Removal can cascade through request dependencies. Dependencies apply to Gerrit evaluation requests only; GitHub evaluation requests do not have dependencies.
+
+- If evaluation request **ER-A** is removed, any evaluation request that **depends on ER-A** (e.g., ER-B) is also removed from the queue.
+- However, removing a **dependent** request does not remove its prerequisites. If ER-B depends on ER-A and ER-B is removed, ER-A remains in the queue.
+
+---
+
+## Summary
+
+| Scenario | Behavior |
+|---|---|
+| Newer PatchSet for same Gerrit change | Older evaluation request removed |
+| New commit pushed to same GitHub pull request | Older evaluation request removed |
+| Older request is paused or locked | Still removed |
+| Multi-change request, partial newer PatchSets | Request remains in queue |
+| Multi-change request, all changes have newer PatchSets | Request removed |
+| Mixed Gerrit and GitHub request | Not removed (both remain) |
+| User-batched request | Not removed (exempt) |
+| Dependent request (ER-B depends on ER-A) | ER-B removed if ER-A is removed |
+| Prerequisite request (ER-A, depended on by ER-B) | ER-A remains if only ER-B is removed |

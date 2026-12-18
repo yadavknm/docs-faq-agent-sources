@@ -1,0 +1,62 @@
+---
+title: Auto Abort
+---
+
+# {frontmatter.title}
+
+Coral supports aborting workflows that are running in parallel when a gated workflow fails.
+
+## Setup
+
+To configure Auto Abort, open the inputs section of the Aggregated template in your workflow. In the Inputs section there is a flag labelled **_Fail Fast_**. Enabling this will enable the auto abort for the builds of this workflow.
+
+![fail-fast-flag-location](../../../../images/fail_fast_flag_location.png)
+
+## When Abort is Triggered
+
+The fail fast flag should be enabled when a group of build workflows are launched in parallel and one of the workflows fails. The remaining workflows currently in running state are aborted automatically to increase the workflow throughput.
+
+Here is an example of workflow abort. Let's assume a workflow with 3 child workflows. Here are the build commands for all 3 workflows:
+
+child01: exit 1;
+
+child02: sleep 5m; exit 0;
+
+child03: sleep 5m; exit 0;
+
+
+Here child01 is set to fail, but child02 and child03 should be successful. But here is the graph with fail fast enabled:
+
+![workflow_status_fail_fast_enabled_gated_build_failed](../../../../images/workflow_status_fail_fast_enabled.png)
+
+As seen, workflows 2 and 3 get aborted automatically as soon as child01 fails:
+![child02_workflow_graph](../../../../images/child02_abort_status_fail_fast.png)
+![child03_workflow_graph](../../../../images/child03_abort_status_fail_fast.png)
+
+## Handling of non-gated workflows
+
+The behavior slightly differs for non-gated workflows. A non-gated workflow is marked as 'succeeded' as soon as it is launched. Therefore, the failure of a non-gated workflow does not cause the remaining workflows to abort. However, it will be aborted if a gated workflow fails.
+
+Here is a workflow run graph from the previous example with a non-gated workflow that is set to succeed:
+
+![non_gated_wf_run_graph_fail_fast](../../../../images/non_gated_wf_run_graph_fail_fast.png)
+
+But inside the child04 graph, it can be seen that the build is aborted:
+
+![child04_non_gated_abort_status_fail_fast](../../../../images/child04_non_gated_abort_status_fail_fast.png)
+
+## Propagation of Auto Abort
+
+if the fast fail input is enabled, it will be applied for all the matrix operations in the subsequent levels.
+
+For example, if an execution workflow has two child workflows, `child01` and `child02`, and `child01` has two tests, `test01` (gated) and `test02`. When `test01` fails, the test matrix is aborted, which in turn aborts `test02` and eventually fails the `build01` workflow. This causes `build02` to be aborted as well, as visualized below.
+
+![propagation_of_auto_abort_failure](../../../../images/auto_abort_axiom_case.gif)
+
+## Aborting Axiom Tests
+
+When an Axiom test is aborted in Coral, Coral also sends an abort signal to the Axiom platform.
+
+For the abort signal to be sent, the test's invocation must be successful, and the test must not be completed.
+
+![axiom_abort_graph](../../../../images/axiom_abort_graph.png)

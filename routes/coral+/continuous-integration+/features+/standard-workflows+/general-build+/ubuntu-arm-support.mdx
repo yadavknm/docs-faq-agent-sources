@@ -1,0 +1,30 @@
+---
+title: Ubuntu ARM Support
+---
+
+# {frontmatter.title}
+
+Coral now supports ARM64 based workflows and runs them on AWS, allowing users to have greater flexibility regarding compute architecture. Optionally, users can also specify a particular machine image.
+
+## Configuration
+
+When setting up ARM based workflows in Coral, we must follow these steps:
+
+1. Update the workflow or subworkflow to the latest image/manifest revision.
+
+2. Update the manifest to include only:
+    - Distribution tools projects
+    - Current Component projects
+    - QC component projects ('qc/...')
+
+3. Update the build command and add artifacts for validation.
+    - For non-kernel components, refer to [dsp-services-vndr.qclinux.1.0_ubuntu_example_non_kernel](https://qswat.qualcomm.com/coral/Global/workflows/dsp-services-vndr.qclinux.1.0_ubuntu_example_non_kernel)
+    - For kernel components, refer to [ubuntu_kernel.qclinux.1.0_kernel_example](https://qswat.qualcomm.com/coral/Global/workflows/ubuntu_kernel.qclinux.1.0_kernel_example)
+
+4. Use the following values in the compute section of inputs:
+    - Compute Architecture: ARM64 (Coral supports Ubuntu AMD64 and ARM64)
+    - Machine Image: Your machine image ID (this field is optional, example machine image ID: ami-050b311ff588a7fa9)
+
+Note: In addition to the aforementioned guidelines, we must also ensure that we are using 'Force Full Build' the first time we queue a request.
+
+![ubuntu-arm-support-template](../../../../images/ubuntu_arm_support_screenshot.png)

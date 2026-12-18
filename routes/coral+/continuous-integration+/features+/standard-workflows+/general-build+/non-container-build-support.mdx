@@ -1,0 +1,26 @@
+---
+title: Non Container Build Support
+---
+
+# {frontmatter.title}
+
+Coral supports running builds with or without container.
+
+## Setup
+
+To configure the build container, open the inputs section of the build template in your workflow. In the build group, you can see an empty text box labeled **_Build Container Image_**. You can paste the container that is needed for build.
+
+![build-container-location](../../../../images/build_container_in_template.png)
+
+## Sample Build with container
+
+From the build step logs, we can observe the container names being shown.
+
+![build-with-container](../../../../images/build_with_container.png)
+
+## Sample Build without container
+
+From the build step logs, we can observe that no container names are shown and build runs on bare-metal.
+
+![build-without-container](../../../../images/build_without_container.png)
+ 

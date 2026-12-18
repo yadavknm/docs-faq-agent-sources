@@ -1,0 +1,246 @@
+---
+title: CLI Documentation
+---
+
+# {frontmatter.title}
+
+The Context Service CLI provides a command-line interface for interacting with the Context Service. It allows you to get, set, and manipulate context data, as well as evaluate expressions.
+
+## Configuration
+
+The CLI can be configured using command-line options:
+
+### Command-Line Options
+
+All commands support the following options:
+
+```
+--workflow-id, -w    Current Workflow ID
+--job-id, -j         Current Job ID
+--step-id, -s        Current Step ID
+--org-id             Organization ID for accessing organization variables
+--verbose, -v        Enable verbose output
+--from-file          Run CLI using configuration from file
+--json               Parse the value as a JSON object instead of a string
+```
+
+
+## Commands
+
+### Get Context
+
+Retrieves context data from a specified path.
+
+```bash
+baas-context get <path>
+```
+
+**Examples**:
+
+```bash
+# Get workflow status
+baas-context get coral.workflow.status
+
+# Get a job variable
+baas-context get coral.jobs.build.user.version
+
+# Get an organization variable
+baas-context get coral.vars.default.apiKey
+```
+
+### Set Context
+
+Sets context data at a specified path.
+
+```bash
+baas-context set <path> <value>
+```
+
+**Examples**:
+
+```bash
+# Set a workflow variable
+baas-context set coral.workflow.user.env production
+
+# Set a job variable
+baas-context set coral.jobs.build.user.version '1.0.0'
+
+# Set a step variable
+baas-context set coral.steps.test.user.result 'passed'
+
+# Set a JSON object using the --json flag
+baas-context set coral.workflow.user.config '{"env":"production","debug":false}' --json
+```
+
+**Note on JSON Values:**
+When setting JSON objects, use the `--json` flag to ensure the value is stored as a JSON object. Without this flag, JSON strings are returned stringified with quotation marks. With the `--json` flag, JSON values are returned as-is without additional escaping.
+
+### Set Output
+
+Sets context data from an output file.
+
+```bash
+baas-context set-output <file>
+```
+
+The output file should contain key-value pairs in the format:
+
+```
+key1=value1
+key2=value2
+```
+
+**Example**:
+
+```bash
+# Create an output file
+echo "version=1.0.0" > output.txt
+echo "status=success" >> output.txt
+
+# Set output from file
+baas-context set-output output.txt
+```
+
+### Delete Context
+
+Deletes context data at a specified path.
+
+```bash
+baas-context delete <path>
+```
+
+**Examples**:
+
+```bash
+# Delete a workflow variable
+baas-context delete coral.workflow.user.env
+
+# Delete a job variable
+baas-context delete coral.jobs.build.user.version
+
+# Delete a step variable
+baas-context delete coral.steps.test.user.result
+```
+## Paths and Keys with Special Characters
+
+Paths use the dot (`.`) as a delimiter between segments:  for example, `coral.workflow.user.env` is four segments. A key whose name literally contains a dot (e.g. `file.name`) therefore cannot be reached with plain dot notation, because `output.file.name` would be read as three separate segments (`output` → `file` → `name`).
+
+To reference a key that contains a dot, use **bracket notation** with a quoted string for that segment:
+
+```
+coral.workflow.output['file.name']
+```
+
+Mix bracket and dot notation freely — only the segment with special characters needs brackets:
+
+```
+coral.workflow.output['file.name'].status
+coral.jobs.build.user['config.json']
+coral.steps.test.outputs['result.tar.gz']
+```
+
+### Always quote the path in the shell
+
+When a path contains bracket notation, **wrap the whole path in double quotes**. The shell strips bare single quotes before the CLI sees them, which breaks the bracket notation:
+
+```bash
+# Correct — double quotes protect the inner single quotes
+baas-context get "coral.workflow.output['file.name']" -w 12345
+
+# Wrong — the shell removes the single quotes, the CLI receives output[file.name] and rejects it
+baas-context get coral.workflow.output['file.name'] -w 12345
+```
+
+Because quoting is harmless for ordinary paths, the simplest habit is to always quote the path argument.
+
+### Rules and extras
+
+- **Quotes are required inside the brackets.** `output['file.name']` accesses the literal key `file.name`; `output[file.name]` (no quotes) is invalid.
+- **Single or double quotes both work** inside brackets: `['file.name']` or `["file.name"]`.
+- **Escape a quote inside the key by doubling it:** `['it''s']` references the key `it's`.
+- **Other special characters** (spaces, symbols) and empty keys are also supported: `['my field']`, `['my@field']`, `['']`.
+- **Lookups are case-insensitive:** `['My.Field']` and `['my.field']` match the same key.
+- **Array indices** use brackets without quotes: `coral.workflow.jobs[0]`.
+- There is **no backslash escape** for dots — bracket notation is the only supported way.
+
+The same bracket notation applies inside `${{ ... }}` expressions (see [Expression Syntax](#expression-syntax)):
+
+```bash
+${{ coral.workflow.output['file.name'] }}
+```
+
+### Evaluate Expression
+
+Evaluates an expression using context data.
+
+```bash
+baas-context eval [expression]
+```
+
+**Options**:
+
+```
+--with-exit-code       Return exit code based on evaluation result
+--process-file <file>  Process expressions in file
+```
+**Notes**:
+
+Expression syntax only allows single-quotation marks and not double-quotation for string literals
+
+
+**Examples**:
+
+```bash
+# Evaluate a simple expression
+baas-context eval "${{coral.workflow.user.env == 'production'}}"
+
+# Use with exit code for conditional execution
+baas-context eval --with-exit-code "${{coral.jobs.build.outcome == 'Success'}}" && echo "Build succeeded"
+
+# Process expressions in a file
+baas-context eval --process-file template.txt
+```
+
+## Expression Syntax
+
+The Context Service CLI supports expressions using the `${{ ... }}` syntax. Expressions can:
+
+- Access context data
+- Perform comparisons
+- Use logical operators
+- Call functions
+
+**Examples**:
+
+```bash
+
+${{coral.workflow.user.env == 'production'}}
+
+${{coral.jobs.build.user.duration > 60}}
+
+${{coral.workflow.user.env == 'production' && coral.jobs.build.outcome == 'Success'}}
+
+# Check for assessing nested properties
+${{coral.steps.build.artifacts.default.path}}
+```
+
+## File Processing
+
+The CLI can process files containing expressions and replace them with their evaluated values:
+
+```bash
+baas-context eval --process-file template.txt
+```
+
+After processing, the expressions will be replaced with their evaluated values:
+
+## Exit Codes in CLI
+
+The CLI uses distinct exit codes so scripts can distinguish functional failures from retryable infrastructure failures:
+
+| Exit code            | Meaning                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `0`                  | Success                                                                                      |
+| `1`                  | Functional failure, such as an invalid or missing context property                           |
+| `64` (`EX_USAGE`)    | Invalid command-line arguments or options                                                    |
+| `75` (`EX_TEMPFAIL`) | Transient or infrastructure failure, such as an HTTP 5xx response, timeout, or network error |

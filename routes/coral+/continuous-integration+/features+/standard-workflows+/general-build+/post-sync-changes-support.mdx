@@ -1,0 +1,50 @@
+---
+title: Post Sync Changes
+---
+
+# {frontmatter.title}
+
+Coral supports cherry-picking Gerrit changes right after the sync completes in a full build.
+
+## Setup
+
+To configure post sync changes, open the inputs section of the build template in your workflow. In the sync group, you will find fields for specifying changes and the review server to cherry-pick from.
+
+### Gerrit Changes to cherry pick
+
+For changes hosted on the standard Gerrit review server (`review-android.quicinc.com`), fill in the following two fields:
+
+- **Gerrit Changes**: Space-separated list of change numbers to cherry-pick. You can optionally specify a patchset by appending `/<patchset>` to the change number.
+- **Gerrit Server URL**: The Gerrit server to cherry-pick from. Set this to `review-android.quicinc.com`.
+
+![post-sync-changes-gerrit-setup](../../../../images/post_sync_changes/gerrit_changes.png)
+
+### Keystone Gerrit Changes to cherry pick
+
+For changes hosted on the Keystone Gerrit review server (`keystone-qcom-review.googlesource.com`), fill in the following two fields:
+
+- **Keystone Gerrit Changes**: Space-separated list of change numbers to cherry-pick. You can optionally specify a patchset by appending `/<patchset>` to the change number.
+- **Keystone Gerrit Server URL**: The Keystone Gerrit server to cherry-pick from. Set this to `keystone-qcom-review.googlesource.com`.
+
+![post-sync-changes-keystone-setup](../../../../images/post_sync_changes/keystone_changes.png)
+
+## Cherry-Pick Execution
+
+All specified changes are cherry-picked sequentially after the sync step completes. Both Gerrit and Keystone Gerrit changes are processed independently based on their respective server URL fields.
+
+Changes are entered as a space-separated list. To target a specific patchset, append `/<patchset>` to the change number. If no patchset is specified, the latest patchset is used.
+
+**Example:**
+
+```
+6748555 6732331/2
+```
+
+In the example above, `6748555` is cherry-picked at its latest patchset and `6732331` is cherry-picked at patchset `2`.
+
+**Note:** Post sync changes are only applied in a full build and not in an incremental build.
+
+## Gating
+
+The cherry-pick step runs right in sync step after actual sync. A failure during cherry-pick such as a merge conflict or an invalid change number results in failure of the sync step, which in turn causes the workflow to fail.
+

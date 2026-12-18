@@ -1,0 +1,80 @@
+---
+title: Workflow Creation
+---
+
+# {frontmatter.title}
+
+Use the [Create Workflow](http://go/createworkflow) button in Coral ([go/coral](http://go/coral)) and go through the setup wizard to create a Workflow.
+
+![create workflow button](../../images/create-workflow-button.png)
+
+## Workflow Details
+
+Specify the workflow name, description and owners. _Owners_ would have ability to update the workflow configurations and _Contributors_ can queue requests but cannot modify workflow configurations.
+![workflow creation details pane](../../images/workflow-creation-details.gif)
+
+## Sources, Triggers and Post-Actions
+
+CI workflows require at least one source to be configured. In the Sources section of the Workflow Creation Wizard, you can choose from multiple options — GitHub, Gerrit, or Software Image — based on your sync needs. If your build depends on more than one source repository, you have the option to add multiple sources.
+
+> [!NOTE]
+> You may skip configuring sources for non-CI workflows.
+
+After choosing a source, you could configure the sync strategy, trigger rules and post-actions. 
+
+Two types of source triggers — _Push_ (or _Branch Update_) and _Pull Request_ (or _Gerrit Change_) —  are supported. For _Pull Request_ triggers, you can define additional criteria such as required approvals or check runs (from GitHub Actions or other CI workflows) to be completed before Coral CI is triggered. When a GitHub _Pull Request_ or a Gerrit _Change_ meets all the specified criteria, an request gets automatically queued up in Coral. For GitHub, after the workflow is complete, if _Post back results?_ under Post-Actions is enabled, the workflow result and URLs would be posted as a _checkrun_ on the GitHub PR or commit.
+
+![workflow creation sources pane](../../images/source-setup.gif)
+
+
+## Configure Workflow Template
+
+In the Template section of the Create Workflow Wizard, you can specify the workflow template you want the CI to use. You can either select a predefined template or [provide a custom workflow template file](../../workflow-platform/features/customize-workflows) using a GitHub URL that defines the pipeline. For most CI usecases, one of the predefined templates would suffice.
+
+### Predefined Templates
+
+![workflow template options](../../images/workflow-template-options.png)
+
+#### Build
+
+Use the **Build** workflow template for simple use cases where you need to run a single build. You can optionally include _Static Analysis_ and _Axiom Tests_. This template does not support merging changes at the end of the workflow. If you need to merge the evaluated change on successful completion of the workflow, choose the _Aggregate_ workflow template.
+Use the gear icon ⚙️ next to the Workflow Template URL to configure inputs to the template. In the **Build** workflow template, _Build Command_ and _Build Container Image_ are mandatory inputs.
+
+##### Configuration Options (Partial)
+
+- **Is Gated**  
+  When enabled, the result of the build determines the outcome of the overall workflow run.
+
+- **Enable Artifact Download**  
+  If selected, build artifacts will be downloaded to an on-prem filer location.
+
+- **Download Site**  
+  Choose the site where artifacts should be downloaded. Supported options include _San Diego_ and _Hyderabad_.
+
+- **SA Tool**  
+  Select the Static Analysis tool to use. Supported options are _Klocwork_ and _Parasoft_.
+
+![workflow creation from template](../../images/workfow-configuration.gif)
+
+#### Aggregate
+
+Choose the **Aggregate** workflow template when you need to run multiple sub-workflows — either in gating or non-gating mode — with the option to merge changes on successful completion of the workflow run. This template is ideal for more complex workflows that require validation of multiple builds (such a PW/ARIS type of workflows). After selecting the _Aggregate_ workflow template, you can configure multiple _Build_ sub-workflows.
+
+##### Configuration Options
+
+- **Enable Merge Check**  
+  When enabled, a merge check would be performed at the start of the workflow. If the merge check detects conflicts with with the destination branch, the workflow would fail.
+
+- **Enable Merge**  
+  If selected, the evaluated changes would be merged at the end of a successful workflow run.
+
+![aggregate workflow template configuration](../../images/aggregate-workflow-template-configuration.gif)
+
+### Custom Templates
+
+You can customize workflow templates by providing a custom template file path. [Learn more [here](../../workflow-platform/features/customize-workflows).]
+
+## Review and Create Workflow
+
+Review the workflow definition and use the **Submit** button to create the Workflow
+![review workflow](../../images/review-workflow.png)

@@ -1,0 +1,34 @@
+---
+title: Software Image Source
+---
+
+# {frontmatter.title}
+
+You can add a **PCM Software Image** as a source type in Coral. This is especially useful in _Component Integration CI_ scenarios where your component cannot build independently and requires CI to overlay your component sources onto a Software Image reference.
+
+You have the flexibility to either sync to the **tip** of the Software Image or to a specific point in time from its manifest history. Use the _Manifest Revision_ field to specify your desired sync point. This field accepts a **Commit**, **Branch**, or **Tag**. Alternatively, you can look up the manifest revision using the _Image Revision_, if the image build was created with QSWAT CI.
+
+
+## Sync to the tip of the Image
+
+Specify the manifest branch to always sync the latest manifest for the Software Image.
+![branch-reference](../../../images/software-image-branch-reference.gif)
+
+## Sync to a point in time of the manifest
+
+To sync to a specific point in the manifest history such as the last known good build, you can specify a commit SHA or a tag name in the _Manifest Revision_ field.
+![tag-reference](../../../images/software-image-tag-reference.gif)
+
+### Lookup Manifest Revision using Image Revision
+
+Instead of manually entering the Manifest Revision, you can use the _Image Revision_ field to look up the corresponding Manifest Revision.
+
+### Specifying the Manifest File
+
+When adding a Software Image source, you have the option to specify the manifest file that determines which components will be included. In the configuration dialog, you can enter the name of the manifest file in the designated field. This manifest file defines the exact components, their versions, and their configurations that will be synced to your workspace.
+
+## Update the Image Reference
+
+After selecting a manifest reference, you can update component revisions or modify the commit SHA of individual projects within the component from the **Components** tab.
+
+> **Note:** If your image has secondary references, refer to the [Secondary References](./secondary-references) documentation for more detailed information.

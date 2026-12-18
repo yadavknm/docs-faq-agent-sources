@@ -1,0 +1,76 @@
+---
+title: Configuring Sources
+---
+
+# {frontmatter.title}
+
+To configure the sources for a workflow,
+navigate to the Edit Workflow page of your workflow,
+then to the Sources section.
+
+![Edit Workflow](../images/workflow_edit.png)
+
+![Sources Tab](../images/sources_details.png)
+
+This page will display a list of all sources on the workflow.
+To add a new source, click the plus sign at the top right of corner,
+above all listed sources.
+To edit any source, click the edit icon in that source's row.
+Both these actions will open a similar dialogue for configuring a source.
+Here the Perforce server for the source can be selected from a drop down menu,
+the depot path where the source resides can be specified,
+and a label to specify a particular revision to sync from can be specified.
+
+The client mapping can also be modified here,
+determining how the source files are actually mapped to the workspace
+when the workflow is run.
+The first path segment on the client side workspace path 
+will always refer to the client workspace,
+regardless of the actual value it has
+(i.e. "//depot1/path/..." and "//depot2/path/..." will both end up
+mapping to "\<Client Workspace\>/path/...").
+
+![Source Configuration](../images/source_edit_dialogue.png)
+
+If the composition of your image changes,
+for example a component is added, removed, or moved to a new depot path,
+you will need to update your sources to match.
+You can either edit the existing source in place,
+or delete it and add a new one in its place.
+If the component you are adding is a commercial component,
+remember to enable the trigger for the new source,
+so that Coral is
+[notified of change lists](../evaluation-requests#perforce-server-triggers)
+submitted against it.
+
+# Configuring Triggers
+
+Just because a source is configured for a workflow does not mean
+that Coral will automatically queue evaluation requests for the workflow
+when a change list is submitted on that source.
+To enable this behavior, a trigger must be configured for the source
+(When Coral brings up a workflow for a newly created images,
+triggers are automatically configured for every source.
+Sources added afterwards by the user will not automatically have triggers
+configured).
+
+To add a trigger for a source, while at a
+[source's configuration dialogue](#configuring-sources),
+select the "Triggers" tab and ensure the "On Submit" setting is enabled.
+
+![Trigger Configuration](../images/source_edit_dialogue_triggers.png)
+
+After they have been created,
+triggers can also be toggled on and off
+from the "Triggers" section of the "Edit Workflow" page,
+where all triggers are listed together.
+Click on the switch on the far right side of each trigger's row
+to toggle that trigger.
+
+![Triggers Section](../images/triggers_details.png)
+
+If you do not want new changes to a given component evaluated,
+disable the "On Submit" trigger for its source.
+Once disabled, you should also specify a label on that source
+so it is pinned to a specific revision,
+rather than continuing to sync the latest revision on every run.

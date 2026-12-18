@@ -1,0 +1,426 @@
+---
+title: Triage Agent
+---
+
+import automaticTriageReport from "./images/triage-agent/automatic-triage-report.mp4";
+import example02 from "./images/triage-agent/example-02.mp4";
+import example03 from "./images/triage-agent/example-03.mp4";
+import example05 from "./images/triage-agent/example-05.mp4";
+import example06 from "./images/triage-agent/example-06.mp4";
+import example07 from "./images/triage-agent/example-07.mp4";
+import example08 from "./images/triage-agent/example-08.mp4";
+import example09 from "./images/triage-agent/example-09.mp4";
+import example10 from "./images/triage-agent/example-10.mp4";
+import example11 from "./images/triage-agent/example-11.mp4";
+import example12 from "./images/triage-agent/example-12.mp4";
+
+# {frontmatter.title}
+
+## Overview
+
+The **Coral Triage Agent** is an autonomous root-cause-analysis service for Coral workflow runs. Given a failed run's GUID, it walks the full run hierarchy, fetches the logs for every failed step — on-prem and cloud alike — matches each failure against a maintained catalogue of known failure modes, and returns a report that states what failed, why, who owns the fix, and whether a retry is worth attempting.
+
+It exists to remove the manual first pass of a failure investigation: paging through Worklow run logs and Axiom test results by hand to work out whether a failure is a code regression, a flaky device, a stale pinned artifact, or an infrastructure outage. The agent does that pass and prepare a report that can be used for recovery.
+
+A triage report always leads with an **Issue Category** badge — a single classification that tells you at a glance who should act on the failure, and whether a plain retry is likely to help.
+
+
+## Capabilities
+
+- **Full hierarchy walk.** Starting from any run GUID — root or a nested sub-workflow — the agent walks the dispatch tree, finds every failed leaf, and groups leaves that share the same root cause into a single finding instead of reporting the same failure N times.
+- **On-prem and cloud log fetch.** Step logs are fetched from the standard WaaS endpoint for on-prem runs and from the cloud step-log path for AWS-ECS-hosted steps, so a report is not blind to half a fan-out just because it ran on different infrastructure.
+- **A maintained failure-mode catalogue.** Each workflow template has a corresponding skill — a catalogue of previously seen failure signatures (log excerpt → root cause → Issue Category) that the agent matches against. When the catalogue doesn't recognize a symptom, the report says so explicitly (**uncatalogued**) rather than guessing, and proposes the new entry for a human to review.
+- **Issue Category classification.** Every finding is tagged with one of a fixed set of categories (below), each implying an owner and a retry recommendation — not a generic "it failed."
+- **Test-result awareness.** For runs with a test step, the agent queries Axiom's MCP directly and includes a per-test pass/fail/not-run table, not just a step-level outcome.
+- **Change-under-test correlation.** The agent has full context of which Gerrit changes are under evaluation. 
+- **Tech team-owned skills.** A tech team can register their own skill catalogue (Github location), used only when triaging that team owned steps in the workflow run (such as `build` step for Component CI workflows), billed to that team's own credential rather than the shared service budget. See [Team Triage Skills](#team-triage-skills).
+- **Automatic retry.** When configured, Coral retries a run that triage finds retryable, and for a Gerrit batch with a culprit change, re-evaluates the other changes without the culprit. See [Automatic Retry](#automatic-retry).
+- **Cost-bounded.** Every run has a hard per-run spend cap, so a pathological fan-out cannot run away with budget; a run that hits the cap is reported as such rather than silently truncated.
+
+## Issue Categories
+
+| Category | Meaning | Typical owner |
+| --- | --- | --- |
+| `CORAL INFRA ISSUE` | Coral platform infrastructure fault | Coral Team |
+| `TEST DEVICE ISSUE` | A physical/virtual test device failed, crashed, or could not be reached | Test-device team |
+| `TEST FAILURE` | A test genuinely failed against the build under test | Tech team |
+| `WORKFLOW CONFIG ISSUE` | The workflow's own configuration (pinned artifact, manifest, missing trigger) is wrong or stale | Integrator |
+| `CUSTOMER CONFIG ISSUE` | A component's build/test configuration is misconfigured | Component-config owner |
+| `USER INPUT ISSUE` | The evaluation request's inputs are invalid | User who triggered the workflow run |
+| `LINT CONFIG ISSUE` | A LINT/BOM configuration issue | LINT-BOM owner |
+| `CI INFRA ISSUE` | A CI-support-owned infrastructure fault (auth, host, service) | QSWAT CI Team/ LINT teams depending on the workflows |
+| `SA INFRA ISSUE` | A static-analysis tooling fault | SA-tooling team |
+| `EXTERNAL SYSTEM ISSUE` | A system Coral depends on but doesn't own (e.g. the archive filer) is unavailable | External owner |
+| `TEST SERVICE INFRA ISSUE` | The test-execution service itself faulted (not the device, not the test) | Axiom |
+| `MERGE FAILURE` | A Gerrit cherry-pick/merge of a change under test failed | Change owner |
+| `COMPILE FAILURE` | The change under test does not compile | Change owner |
+| `UNKNOWN FAILURE` | Recognized as a real failure, but no catalogue entry explains it yet | Varies — needs investigation |
+| `NO FAILURE` | The run did not actually fail in a way requiring action | — |
+
+
+## Enabling Triage
+
+### Automatic triage
+
+Today, the **auto-triage** toggle in the workflow's settings is not exposed in the UI. So users would need to raise a ticket to coralhelp@qti.qualcomm.com to enable auto-triage for a Workflow. Once enabled, every failed run of that workflow is triaged automatically — no manual action is needed, and the report appears alongside the run as soon as it completes. Note that by default, team owned steps (like build/test) are not auto-triaged. If you require those step failure to be triaged, you can use your team's Qgenie token key to do triage of the "team owned" steps. 
+
+The failure summary links directly to the full docked triage report, where the agent's classification, evidence, and recommended action are available alongside the workflow tree.
+
+<video controls preload="metadata" aria-label="Opening an automatically generated triage report from the Failure Summary">
+  <source src={automaticTriageReport} type="video/mp4" />
+</video>
+
+
+### Register a Team QGenie Token Key
+
+Team-owned steps, such as component builds and tests, require the team's own QGenie credential before the Triage Agent can use that team's private skill catalogue. The credential is used only for the team's own steps and is billed to that team.
+
+1. In Coral, open your organization's **Secrets** page and follow its HashiCorp Vault link. The link opens that organization's secret engine.
+
+![Organization Secrets page with the HashiCorp Vault link](images/triage-agent/secrets.png)
+
+2. Add the team's QGenie token under a key name.
+3. Create a ticket with **coralcihelp** that includes your Coral organization name, path to the secret key (not secret itself) and the workflows that should use the credential to triage. The Coral CI team will link the Vault secret to those workflows and enable the required triage configuration.
+
+![QGenie token key stored in an organization's HashiCorp Vault secret engine](images/triage-agent/qgenie-auth-token-key.png)
+
+This linking process is currently handled by the Coral CI team. It will become self-service in a future release.
+
+
+## Team Triage Skills
+
+A tech team can give the Triage Agent its own knowledge of the failures in the steps it owns. You write that knowledge as one or more skills in a GitHub repository, and Coral uses them whenever one of those steps fails.
+
+### How Team Skills Are Used
+
+Each workflow template marks which steps run the team's own commands or tests, such as `build`, `postBuild`, `merge-check` and `wait-for-axiom-test-result`. These are the **team-owned steps**. Every other step is Coral's own, and Coral's catalogue triages it.
+
+When a run fails, Coral triages it with two agents at the same time:
+
+- **Coral's agent** triages Coral's steps against Coral's catalogue and writes the report.
+- **Your team's agent** triages only the failed team-owned steps against your skills, using your team's QGenie credential (see [Register a Team QGenie Token Key](#register-a-team-qgenie-token-key)). If the workflow has neither a team credential nor Coral-paid triage configured, these steps are reported as `SKIPPED TRIAGE`.
+
+Your team's agent also has Coral's catalogue as background. When your skill and Coral's catalogue both match a failure, your skill wins. When your skill does not cover the failure, the agent classifies it from Coral's catalogue and says so in the report, so you can see the gap in your skill.
+
+Your team's findings are added to the report in their own section. A change your skill proves to be the culprit is recorded as an **implicated change**, which [Automatic Retry](#automatic-retry) uses to re-evaluate the other changes in the batch without it.
+
+### Skill Format
+
+Team skills must follow the Anthropic Agent Skills format. See [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview), the [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Agent Skills specification](https://agentskills.io/specification).
+
+- A skill is a directory with a `SKILL.md` file. A Markdown file outside such a directory is not loaded as a skill.
+- `SKILL.md` starts with YAML frontmatter that has two required fields:
+  - `name`: up to 64 lowercase letters, digits and hyphens, matching the directory name.
+  - `description`: up to 1024 characters, saying what the skill does and when to use it.
+- Put any other fields, such as owner or version, under `metadata`. The specification allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`.
+- Do not start a skill's directory name or `name` with `triage-`. That prefix is reserved for Coral's catalogue, and a team skill that uses it is skipped.
+- Keep `SKILL.md` under 500 lines. Move long material, such as a large table of error signatures, into `references/` files and link them from `SKILL.md`.
+
+The agent reads `SKILL.md` and follows it. It does not import your code or call your own LLM, so a skill whose logic lives in a Python module or needs its own API key does nothing in Coral. Describe the analysis in `SKILL.md` instead. Scripts in `scripts/` run only when `SKILL.md` says how to run them, and they must not need credentials of their own.
+
+### Writing a Triage Skill
+
+Write the skill in plain language. You do not need to know the Triage Agent's data fields: the agent maps phrases such as "the build log", "the change under test", "the files it touches" and "the test results" to the run's data. For each failure, the agent can read:
+
+- the failed step's log, including a search of the whole log for a given text;
+- the Gerrit changes under test and their diffs;
+- the Axiom test job and its per-test results;
+- the workflow's input values and the host the step ran on.
+
+Describe each known failure as a mode with a short name, the log text that identifies it, how to find the culprit change, and the action to take. The agent reports each finding with its **Mode**, the **Implicated change** when one is proven, and the **Action**.
+
+- **State culprit rules as two conditions.** For example: "the change whose diff modifies `foo.h`, **and** the build log contains `error: 'FOO' undeclared`". The agent names a culprit only when both hold, because the error line alone is usually shared by every change in the batch.
+- **List the changes that cannot be the culprit,** such as a change that touches only documentation. The agent excludes them before considering the rest.
+- **Add a "Wording — match exactly" block** where the report must use your exact text. The agent reproduces it character for character.
+
+When no mode matches, the agent reports the step as `uncatalogued: <step>`, quotes the error and proposes a new entry for your skill.
+
+A minimal `SKILL.md`:
+
+````markdown
+---
+name: video-build-triage
+description: Triage failed build steps of the Video team's Coral workflows. Finds which Gerrit change in a batch causes a compile, link or build-system error. Use when a build or postBuild step fails.
+metadata:
+  owner: Video CI team
+  version: "1.0"
+---
+
+# Video build triage
+
+## Not a culprit
+
+- A change whose diff touches only `*.md` or `docs/` files.
+
+## Failure modes
+
+### session-ops-signature-drift
+
+- **Log contains:** `error: initialization of ... from incompatible pointer type`
+- **Culprit:** the change whose diff modifies `driver/vidc/inc/msm_vidc_inst.h`, when the failing file is a `driver/variant/*/src/msm_vidc_*.c` file.
+- **Action:** Remove the change from the batch. Update every variant implementation to the new signature.
+
+### module-renamed-without-references
+
+- **Log contains:** `error: module "<name>" not found`
+- **Culprit:** the change whose diff renames that module in an `Android.bp` file.
+- **Action:** Remove the change from the batch. Update every reference to the renamed module.
+````
+
+### Repository Layout
+
+Keep your skills in a GitHub repository that the Coral GitHub App is installed on, so Coral can read it. See [GitHub App Installation](/coral/continuous-integration/getting-started/github-app-installation).
+
+You register one URL per step, in either of these forms:
+
+| Form | URL | Use when |
+| --- | --- | --- |
+| Repository | `https://github.com/<owner>/<repo>` | `SKILL.md` is at the root of the repository (the `main` branch). |
+| Directory | `https://github.com/<owner>/<repo>/tree/<branch>/<path>` | The skill is a directory in a larger repository, or on a branch other than `main`. |
+
+Only `https` URLs are accepted. Coral refreshes a skill at most once an hour, so a change you push can take up to an hour to be used.
+
+For example:
+
+- [qcom-eng-camsw/build-triage](https://github.com/qcom-eng-camsw/build-triage) keeps `SKILL.md` at the root of the repository, registered as `https://github.com/qcom-eng-camsw/build-triage`.
+- [qcom-eng-cpse-audio/AUDIOCI](https://github.com/qcom-eng-cpse-audio/AUDIOCI/tree/main/devci_ai/build-triage-main) keeps the skill in a directory of a larger repository, registered as `https://github.com/qcom-eng-cpse-audio/AUDIOCI/tree/main/devci_ai/build-triage-main`.
+
+In both, the patterns under **Domain-Specific Triage Patterns** in `SKILL.md` (files, signal, build error and triage decision) are what the Triage Agent uses.
+
+### Map Skills to Steps
+
+Each skill is registered under a **step key**, such as `build` or `test`, with a `general` fallback:
+
+- A key matches a failed team-owned step whose name contains the key, ignoring case. For example, `build` matches both `build` and `postBuild`.
+- When several keys match, the longest key wins.
+- A team-owned step that matches no key uses the `general` skill. With no `general` skill, that step is not triaged by your team's agent.
+
+The Coral CI team stores this mapping in the workflow's AI settings, for example:
+
+```json
+{
+  "auto_triage": true,
+  "token_key": "{{secrets.qgenie.auth-token}}",
+  "triage_skills": {
+    "steps": {
+      "build": "https://github.com/qcom-eng-camsw/build-triage",
+      "test": "https://github.com/<owner>/<repo>/tree/main/test-triage"
+    },
+    "general": ""
+  }
+}
+```
+
+### Register Your Skills
+
+Registration is currently done by ticket. Email **coralcihelp@qti.qualcomm.com** with:
+
+1. Your Coral organization name.
+2. The workflows that should use the skills.
+3. For each step key (`build`, `test`, `general` and so on), the skill URL.
+4. The path to your team's QGenie token key in your organization's Vault (see [Register a Team QGenie Token Key](#register-a-team-qgenie-token-key)). Send the path, never the token.
+5. Whether you also want [Automatic Retry](#automatic-retry), and the number of retries.
+
+Before you send the ticket, check that every `SKILL.md` has valid `name` and `description` frontmatter and that the Coral GitHub App is installed on the repository.
+
+
+## Automatic Retry
+
+Coral can act on a triage result without anyone opening the report. It re-evaluates a failed run when a retry is likely to succeed, and in a Gerrit batch it re-evaluates the changes that did not cause the failure. Automatic retry is off by default; see [Enable Automatic Retry](#enable-automatic-retry).
+
+Automatic retry acts on the triage result, so the workflow also needs [automatic triage](#automatic-triage).
+
+### Retryable Failures
+
+The Triage Agent marks a run as retryable when the same run is likely to pass without any fix, for example after a test device flake, a transient network or service outage, or a full disk on a build host. A failure that a change, configuration or infrastructure fix must resolve, such as a compile or merge failure, is not retryable. When a run has both kinds of failure, it is not retryable.
+
+For a retryable run, Coral:
+
+- **Gerrit:** resets Coral's Verified vote on the run's changes, so Gerrit Queuer evaluates them again. Any change triage implicates is left out.
+- **GitHub, or a run with no source:** requeues the run's requests.
+
+### Non-Culprit Changes in a Gerrit Batch
+
+When triage proves which change in a Gerrit batch caused the failure, for example a compile failure from one change, the run is not retryable. Coral then resets the Verified vote on every **other** change in the run, so they are evaluated again without the culprit. The culprit keeps its Verified vote and is not evaluated again until a new patch set is uploaded.
+
+This happens only when:
+
+- every source in the run is a Gerrit change;
+- triage names at least one of the run's changes, as `<change>/<patchset>`, as an implicated change; and
+- at least one change in the run is not implicated.
+
+Implicated changes come from Coral's agent or from [your team's skills](#team-triage-skills). A culprit named only in a report's text, and not as an implicated change, does not count. For GitHub runs and runs with no source, Coral does not re-evaluate non-culprit changes.
+
+### What Coral Resets
+
+Coral resets the Verified vote to 0 only for votes cast by the accounts in the workflow's Label Update post actions for that Gerrit source, as [Reset Verified](/coral/continuous-integration/features/gerrit-task-integration#reset-verified) does. Each reset leaves this Gerrit comment:
+
+```
+Verified bit reset to re-evaluate change in Coral, requested by coral-auto-retry
+```
+
+Coral does not launch the new run itself. Gerrit Queuer picks up the reset changes and creates new requests for them, so the retried changes can be batched with other changes as usual.
+
+### Retry Limit
+
+The retry limit is the number of automatic retries for each Gerrit patch set, or for each GitHub revision. Coral counts every run of the workflow that evaluated the patch set, including manual requeues, so a patch set that was already requeued by hand may get no automatic retry. A new patch set or revision starts a new count. A batch counts as one run of each of its changes.
+
+Coral does not retry when:
+
+- the limit is reached;
+- any of the run's requests has already been requeued or is otherwise no longer **Processed**; or
+- the run mixes Gerrit and GitHub sources, or has another source type.
+
+### Enable Automatic Retry
+
+Automatic retry is not exposed in the UI. To enable it, email **coralcihelp@qti.qualcomm.com** with your Coral organization name, the workflows, and the number of automatic retries you want for each patch set. Coral stores it as `max_auto_retry` in the workflow's AI settings, for example `"max_auto_retry": 1` for one retry.
+
+
+## Reading a Triage Report
+
+Every report follows the same shape:
+
+- **TL;DR** — a one-paragraph summary of every distinct failure mode found, written to be read without opening any finding.
+- **Issue Category** badge, run link, template, and a count of surfaced leaves / failure modes.
+- One **Finding** per distinct root cause, each with: the affected leaf(ves), the quoted log evidence, the `Status`/`Observation` pair for infra-caused failures (see below), and that finding's own Issue Category.
+- An **Action** section with concrete next steps per finding — a config value to change, a change to drop from the batch, a team to escalate to.
+
+When a finding's root cause is an upstream input rather than a code or infra defect — e.g. a stale pinned artifact — the report uses a deliberately terse two-line form instead of a verbose narrative:
+
+```
+Status: Coral pipeline OK
+Observation: <one-line description of the missing input>
+```
+
+This phrasing means the pipeline itself did its job correctly; the fix is a configuration update, not a bug report.
+
+
+## Example Walkthroughs
+
+The examples below are real triage reports, each summarized as a storyboard: what the run actually showed, and screen-recording cues (zoom / pan / annotate) for someone narrating a walkthrough video from the live report.
+
+### Example 1 — Test Failure
+
+**Runs:** [`be5cf30a`](https://qswat.qualcomm.com/coral/qli-open-development/workflows/meta-qcom-extensive-test/runs/be5cf30a-9024-40c6-8872-f3328ecfc2c1) (`meta-qcom-extensive-test`) · [`9998bd8c`](https://qswat.qualcomm.com/coral/core-platform-wasp/workflows/wasp.preflight/runs/9998bd8c-3449-4bc0-8431-639a4fe30fd6) (`wasp.preflight`)
+**Issue Category:** `TEST FAILURE`
+
+In the first run, a QCM6490_PROP test job finished 11 passed / 4 failed after three retry attempts on each failing test — audio record, video encode/decode, display Wayland sink, and a sensor test all failed persistently rather than clearing on retry, which rules out a flaky one-off. In the second run, three of four sub-workflows genuinely failed in the test stage (two GearVM bootup checks and an OOB image-loading error), while a fourth failed for an unrelated reason — a device that could not enter EDL flashing mode.
+
+<video controls preload="metadata" aria-label="Example 1: Test Failure">
+  <source src={automaticTriageReport} type="video/mp4" />
+</video>
+
+### Example 2 — Test Device Issue (device cannot enter test state)
+
+**Runs:** [`078e7f9e`](https://qswat.qualcomm.com/coral/core-platform-wasp/workflows/wasp.preflight/runs/078e7f9e-386b-4b92-99c0-0f21053bb795) · [`f4842bd7`](https://qswat.qualcomm.com/coral/core-platform-wasp/workflows/wasp.preflight/runs/f4842bd7-c31d-4f85-bad4-6f184ecb55a8)
+
+**Issue Category:** `TEST DEVICE ISSUE`
+
+The first run's KAANAPALI SOCCP device could not be put into EDL (flashing) mode across two attempts, leaving two test playlists un-run — a device-availability problem, not a test or code failure. The second run is a cleaner single-cause example: device `WS84801D1122AN127` never boots to OS mode after flashing, so its one test case (`OOB_Image_loading`) was never executed at all.
+
+<video controls preload="metadata" aria-label="Example 2: Test Device Issue">
+  <source src={example02} type="video/mp4" />
+</video>
+
+### Example 3 — Test Not Configured
+
+**Run:** [`a15b4955`](https://qswat.qualcomm.com/coral/Kernel/workflows/kernel.lnx.6.1/runs/a15b4955-2689-494e-80a0-acbf28dabd82) (`kernel.lnx.6.1`)
+**Issue Category:** `WORKFLOW CONFIG ISSUE`
+
+The test launch itself was rejected before any device was involved: the test-results service reported "No CI trigger corresponding to the event found in DB" — the workflow was never registered to trigger this test variant. The report explicitly notes a terminal `axiom-cli` script error in the log is a propagated symptom of the rejection, not the root cause, and tells the reader not to chase it.
+
+<video controls preload="metadata" aria-label="Example 3: Test Not Configured">
+  <source src={example03} type="video/mp4" />
+</video>
+
+### Example 4 — External/Infra Issue (S3 download failure)
+
+**Run:** [`192e9fb9`](https://qswat.qualcomm.com/coral/auto-sw/workflows/target.qxa_qa.6.5/runs/192e9fb9-b119-486a-9822-4a7cddab7aa0) (`target.qxa_qa.6.5`)
+**Issue Category:** `CI INFRA ISSUE`
+
+A download sub-workflow failed with a transient S3 "unexpected EOF" error after exhausting its two built-in retries — an infra fault with no code implication. Two other sub-workflows in the same run failed at a test-result step, but the report explicitly states triage was **not performed** for those (no team credential configured) rather than guessing at an unrelated verdict.
+
+<video controls preload="metadata" aria-label="Example 4: External Infrastructure Issue">
+  <source src={example05} type="video/mp4" />
+</video>
+
+### Example 5 — Team-Owned Compile Failure
+
+**Runs:** [`f753d922`](https://qswat.qualcomm.com/coral/video-cse/workflows/VIDEO.DEV.1.0-_test_build_triage_skills/runs/f753d922-3fd6-40e1-9b5f-a08e78bc83d9) · [`3fe62835`](https://qswat.qualcomm.com/coral/auto-sw/workflows/triage-validation-auto/runs/3fe62835-73fb-488a-9df4-664cf02d9dc1)
+**Issue Category:** `COMPILE FAILURE`
+
+Both runs are classified using a **team-owned custom skill catalogue** (see [Team Triage Skills](#team-triage-skills)). In the first, the team's own catalogue separately diagnoses three independent compile errors from three different changes in the same batch — a function-pointer signature drift, an undeclared identifier, and an enum-coverage gap — and tells the reader all three must be removed and fixed independently. In the second, the team's catalogue traces a cascading Makefile failure through several recursive build targets down to the single line that actually causes it, in a file three levels removed from the top-level target that reported the error, while also clearing an unrelated cosmetic change in the same batch as non-causal.
+
+<video controls preload="metadata" aria-label="Example 5: Team-Owned Compile Failure">
+  <source src={example06} type="video/mp4" />
+</video>
+
+### Example 6 — Multiple Failure Modes in One Run
+
+**Run:** [`41bd838e`](https://qswat.qualcomm.com/coral/auto-sw/workflows/qc-parsers-sys.lnx.13.0/runs/41bd838e-1537-454d-a9a4-6685823394df) (`qc-parsers-sys.lnx.13.0`)
+**Issue Category:** mixed — `WORKFLOW CONFIG ISSUE` (3 leaves) · `CI INFRA ISSUE` (1, uncatalogued) · `UNKNOWN FAILURE` (1, uncatalogued) · `SKIPPED TRIAGE` (2, team-owned)
+
+Eight surfaced leaves, five distinct outcomes. Three builds share one root cause — a stale pinned AU build that's been deleted from the archive, with the exact newer version already looked up. A fourth fails on a host-level PAM authentication error that isn't in the catalogue yet, so the report proposes the new entry inline. A fifth fails a repo manifest sync on an uncatalogued `<linkfile>` validation error, also proposed as a new entry. The remaining two are team-owned steps the agent declines to classify.
+
+<video controls preload="metadata" aria-label="Example 6: Multiple Failure Modes">
+  <source src={example07} type="video/mp4" />
+</video>
+
+### Example 7 — Test Device Issue (device crash under test)
+
+**Run:** [`d538b84f`](https://qswat.qualcomm.com/coral/core-platform-wasp/workflows/wasp.preflight/runs/d538b84f-047b-4f4f-8d0b-7b52677e4fcb) (`wasp.preflight`)
+**Issue Category:** `TEST DEVICE ISSUE`
+
+A single test, `adb_reboot_soccp_state_monitor`, crashed the device on its very first attempt and was reported unrecoverable by automation on every one of 10 subsequent retries — a case where retrying is not just unhelpful but was already proven unhelpful 10 times before the report was even generated. The report is explicit that no code regression is implied.
+
+<video controls preload="metadata" aria-label="Example 7: Test Device Crash">
+  <source src={example08} type="video/mp4" />
+</video>
+
+### Example 8 — Workflow Config Issue (stale pinned artifact)
+
+**Run:** [`19bf115d`](https://qswat.qualcomm.com/coral/auto-sw/workflows/auto-power.lnx.8.0/runs/19bf115d-4394-4982-a4cd-b312f8fe6c11) (`auto-power.lnx.8.0`)
+**Issue Category:** `WORKFLOW CONFIG ISSUE`
+
+All three build leaves fail at the same `validate-artifacts` preflight step, before any compilation starts, because the pinned software-image build drop no longer exists on the archive filer. The report includes the exact replacement AU version already queried, so the fix is a direct substitution.
+
+<video controls preload="metadata" aria-label="Example 8: Workflow Configuration Issue">
+  <source src={example09} type="video/mp4" />
+</video>
+
+### Example 9 — Compile Failure (exhaustive fan-out, single root cause)
+
+**Run:** [`986f72f8`](https://qswat.qualcomm.com/coral/gfx/workflows/adreno-core_master.lnx.1.0.lookahead/runs/986f72f8-f4b4-4a03-a2a2-bff90c943024) (`adreno-core_master.lnx.1.0.lookahead`)
+**Issue Category:** `COMPILE FAILURE`
+
+Nineteen build leaves across two different templates all fail with the identical `-Werror,-Wswitch` compiler error. One change under test inserts a closing brace that prematurely ends a `switch` statement before its `default: break;`, leaving 212 enum values unhandled. The report collapses all 19 failures into one finding rather than 19.
+
+<video controls preload="metadata" aria-label="Example 9: Compile Failure">
+  <source src={example10} type="video/mp4" />
+</video>
+
+### Example 10 — SA (Static Analysis) Infra Issue
+
+**Run:** [`c1dbd42c`](https://qswat.qualcomm.com/coral/auto-sw/workflows/security.qxa_qa.7.0/runs/c1dbd42c-ca76-49a6-b0f0-4c393f72a186) (`security.qxa_qa.7.0`)
+**Issue Category:** `SA INFRA ISSUE`
+
+The Klocwork SA gate detects a real, blocking defect: two memory regions declared in the same partition layout overlap in address space. Two other sub-workflows in the same run were cancelled as a consequence and the report explicitly does not analyze them, rather than inventing a verdict for a workflow that never ran to completion.
+
+<video controls preload="metadata" aria-label="Example 10: Static Analysis Infrastructure Issue">
+  <source src={example11} type="video/mp4" />
+</video>
+
+### Example 11 — Combination of Multiple Failures
+
+**Run:** [`f7830dc5`](https://qswat.qualcomm.com/coral/auto-sw/workflows/qc-parsers-sys.lnx.13.0/runs/f7830dc5-0854-42b1-b8c5-3f4e497bd8bf) (`qc-parsers-sys.lnx.13.0`)
+**Issue Category:** `WORKFLOW CONFIG ISSUE` (dominant — 5 of 9 leaves), with 2 uncatalogued findings proposed as new catalogue entries
+
+Nine surfaced leaves, four distinct failure modes, zero of them a code regression. Five build leaves share one stale-artifact cause (same shape as Example 8). Two test-launch leaves crash on an unhandled test-execution-service exception with an empty source ID — never-started tests, proposed as a new catalogue entry. One copy script finds no build output images at its configured path, because the build succeeded but didn't produce output where the script expected it — also proposed as new. One sync fails because the branch's manifest contains an invalid `<linkfile>` path with a `..` traversal component that current `repo` tooling rejects outright.
+
+<video controls preload="metadata" aria-label="Example 11: Combination of Multiple Failures">
+  <source src={example12} type="video/mp4" />
+</video>
+
+## Getting Help
+
+To register a team's custom skill catalogue or enable automatic retry, email **coralcihelp@qti.qualcomm.com**. For questions about enabling triage or reporting a misclassified run, email **coralhelp@qti.qualcomm.com**.

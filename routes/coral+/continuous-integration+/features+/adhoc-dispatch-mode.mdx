@@ -1,0 +1,175 @@
+---
+title: Adhoc Dispatch Mode
+---
+
+# {frontmatter.title}
+
+Adhoc dispatch mode runs a request immediately instead of adding it to the workflow queue. Normally a request is queued and waits for a dispatcher to pick it up; an Adhoc request launches its workflow run right away.
+
+## When to Use Adhoc
+
+Use Adhoc dispatch when you need a run to start now rather than wait its turn:
+
+- A one-off verification you need results from quickly
+- A quick check that should not sit behind queued CI traffic
+- Any request where waiting in the queue defeats the purpose
+
+Adhoc is not a general replacement for queued dispatch. Because every Adhoc run is a full build (see [No Incremental Builds](#no-incremental-builds)), routine CI traffic is better served by the normal queue.
+
+## Using Adhoc for a Single Request
+
+You can mark an individual request as Adhoc when you create it. This option is available only when the workflow's own **Dispatch Mode** is set to **Regular** — so you can run a single Adhoc request against a workflow whose other requests are queued normally.
+
+If the workflow's Dispatch Mode is already **Adhoc**, the checkbox does not appear, because every request on that workflow is dispatched as Adhoc regardless. See [Setting Adhoc for an Entire Workflow](#setting-adhoc-for-an-entire-workflow).
+
+### From the Create Request Dialog
+
+1. Open your workflow page and click **Create Request**
+2. Select the **Adhoc** checkbox
+3. Fill in the rest of the request as usual and click **Create**
+
+Selecting **Adhoc** displays a warning that Adhoc dispatch mode does not support incremental builds.
+
+![Create Request dialog with the Adhoc checkbox selected](../../images/adhoc-dispatch-mode/create-adhoc-request.png)
+
+### From an Advanced Request
+
+Creating an advanced request is a wizard flow, so the same option lives in one of its steps.
+
+1. Open your workflow page and click **Create Request** → **Create Advanced Request**
+2. Work through the wizard to the **Options** step
+3. Select the **Adhoc** checkbox
+4. Continue to **Review** and submit
+
+The same incremental-build warning appears on the **Options** step.
+
+![Create Advanced Request wizard Options step with the Adhoc checkbox selected](../../images/adhoc-dispatch-mode/create-adhoc-advanced-request.png)
+
+## Setting Adhoc for an Entire Workflow
+
+A workflow owner can make every request on a workflow dispatch as Adhoc. Creating and editing a workflow is a wizard flow, and the setting lives in the **Settings** step.
+
+1. Open your workflow and click **Edit Workflow** (or start **Create Workflow** for a new one)
+2. Go to the **Settings** step
+3. Under **General**, set **Dispatch Mode** to **Adhoc**
+4. Continue to **Review** and save
+
+![Edit Workflow wizard Settings step with Dispatch Mode set to Adhoc](../../images/adhoc-dispatch-mode/edit-wf-dispatch-mode.png)
+
+Once the workflow's Dispatch Mode is **Adhoc**:
+
+- Every request on the workflow is dispatched as Adhoc, however it was created
+- The per-request **Adhoc** checkbox no longer appears in the Create Request dialog or in the advanced request wizard's **Options** step — it would have no effect, since the workflow setting already applies to everything
+- The incremental-build warning appears on the **Settings** step
+
+To go back to normal queued dispatch for the workflow, set **Dispatch Mode** to **Regular**.
+
+### Switching to Adhoc Requires an Empty Queue
+
+Coral will not switch a workflow's **Dispatch Mode** to **Adhoc** while that workflow still has requests waiting in **Queued** or **Locked** status. If you try, the entire save is rejected — including any unrelated changes you made in the same edit — and you'll see an error naming the workflow and how many requests are still blocking it.
+
+Clear the queue first, either by letting the requests run or removing them, then retry the switch.
+
+This restriction only applies when moving **into** Adhoc. Switching a workflow's **Dispatch Mode** back to **Regular** is unrestricted — you can do that at any time.
+
+### Workspaces Are Cleaned Up When You Switch to Adhoc
+
+Once a switch to Adhoc succeeds, Coral automatically expires the workflow's existing workspaces — they would otherwise sit unused, since Adhoc runs always get their own fresh workspace instead of reusing one (see [No Incremental Builds](#no-incremental-builds)).
+
+Workspaces that are not currently in use are released right away. A workspace actively in use by a running build is flagged for release and freed as soon as that run finishes.
+
+
+## What to Expect from an Adhoc Request
+
+Adhoc requests behave differently from queued requests in five ways. All five are intentional.
+
+### No Incremental Builds
+
+Every Adhoc run gets its own fresh, single-use workspace instead of reusing a shared one. Because there is no previous build state in that workspace to build on top of, **every Adhoc run is a full build**.
+
+This is what the warning in the UI refers to. If your workflow depends on incremental builds for acceptable build times, expect an Adhoc run to take longer than the equivalent queued run.
+
+### Runs Immediately
+
+An Adhoc request bypasses both the workflow queue lock and source-level pausing. It runs immediately regardless of either.
+
+This cuts both ways. If you need a request to wait for a lock to clear, do not use Adhoc — create it as a regular request instead.
+
+### Goes Straight to Workflow Runs section
+
+Because the workflow run launches immediately, an Adhoc request never passes through **Queued** or **Locked** status — it is recorded as **Processed** right away.
+
+Do not look for an Adhoc request in **Queued Requests**; it will not be there. To find it, look at the workflow run it created.
+
+### Not Batched
+
+Adhoc requests are never batched with other requests. Each Adhoc request runs on its own.
+
+### Limited Concurrent Runs
+
+A workflow can only have so many Adhoc runs in flight at the same time. Once a workflow reaches its limit, any further Adhoc request — including an Adhoc requeue — is rejected until an existing run finishes. Nothing is created for a rejected request; you can safely retry it once a run completes.
+
+The limit that applies depends on the workflow's own **Dispatch Mode** setting, not on how the individual request was dispatched:
+
+- A workflow whose **Dispatch Mode** is set to **Adhoc** gets a high ceiling, since Adhoc is its normal way of running.
+- A workflow whose **Dispatch Mode** is **Regular** gets a much smaller allowance for occasional per-request Adhoc traffic — even though the request itself asked for Adhoc.
+
+This is easy to get wrong intuitively: sending an individual request as Adhoc does **not** give it the workflow's larger Adhoc allowance unless the workflow itself is set to Adhoc. If you routinely need many concurrent Adhoc runs, set the workflow's **Dispatch Mode** to **Adhoc** rather than relying on individual Adhoc requests.
+
+An Adhoc requeue that resubmits multiple requests together still only counts as a single run against the limit, since they launch together as one workflow run.
+
+If you're consistently hitting this limit, contact your Coral administrator — the limits are configured centrally and can be adjusted.
+
+## Checking a Request's Dispatch Mode
+
+You can confirm how any request was dispatched from the workflow run it belongs to.
+
+1. Open the workflow run
+2. In the **Requests** section, find the request
+3. Click the info icon next to it
+4. On the **General** tab, read **Dispatch Mode**
+
+![Request info panel General tab showing Dispatch Mode as Adhoc](../../images/adhoc-dispatch-mode/dispatch-mode-info-on-eval-req.png)
+
+## Requeuing an Adhoc Request
+
+A requeued request keeps the dispatch mode it ran with: requeue an Adhoc request and the new run is dispatched as Adhoc too. Changing the workflow's **Dispatch Mode** afterwards does not take that away — a formerly Adhoc request still requeues as Adhoc even if the workflow has since been set back to **Regular**.
+
+Changing the workflow's Dispatch Mode to **Adhoc** works the other way around, though. Because a workflow in Adhoc mode runs *only* Adhoc requests, requeuing a request that originally ran as Regular produces an Adhoc run.
+
+The rule in both directions: a workflow set to **Regular** runs both Regular and Adhoc requests, so each requeued request keeps its original mode. A workflow set to **Adhoc** runs only Adhoc requests, so everything requeued on it becomes Adhoc.
+
+Either way, you can confirm which mode a requeued run used with [Checking a Request's Dispatch Mode](#checking-a-requests-dispatch-mode) above.
+
+## Frequently Asked Questions
+
+**Why don't I see the Adhoc checkbox when creating a request?**
+The workflow's **Dispatch Mode** is already set to **Adhoc**, so every request on it is dispatched as Adhoc and the per-request checkbox is unnecessary. Check the workflow's **Settings** step to confirm.
+
+**I selected Adhoc and got an error when I submitted. Why?**
+Adhoc dispatch is most likely turned off for your Coral instance. The option can still be visible when the feature is disabled. Contact your Coral administrator to have it enabled, or create the request without Adhoc in the meantime.
+
+**Why did my Adhoc build rebuild everything from scratch?**
+That is expected. Every Adhoc run uses a fresh, single-use workspace, so there is no earlier build state to reuse and every Adhoc run is a full build. See [No Incremental Builds](#no-incremental-builds).
+
+**My workflow queue is locked, but my Adhoc request ran anyway. Is that a bug?**
+No. Adhoc requests intentionally bypass queue locks and paused sources. If you need a request to respect a lock, create it as a regular request instead.
+
+**Where is my Adhoc request in Queued Requests?**
+It will not appear there. An Adhoc request launches its run immediately and is recorded as **Processed** without ever being **Queued**. Find it on the workflow run it created.
+
+**How do I tell whether a run was dispatched as Adhoc?**
+Open the run, click the info icon next to the request, and check **Dispatch Mode** on the **General** tab. See [Checking a Request's Dispatch Mode](#checking-a-requests-dispatch-mode).
+
+**I set the workflow back to Regular, but requeuing my old request still runs it as Adhoc. Why?**
+A request never loses Adhoc mode. A workflow set to **Regular** runs both Regular and Adhoc requests, so a requeued request keeps whichever mode it originally ran with. See [Requeuing an Adhoc Request](#requeuing-an-adhoc-request).
+
+**My Adhoc request was rejected because the workflow has too many runs in flight. What do I do?**
+Wait for an existing Adhoc run on that workflow to finish, then retry — nothing was created for the rejected request, so retrying is safe. Remember the limit that applies is based on the workflow's own **Dispatch Mode** setting, not on how you dispatched the individual request: a workflow set to **Regular** gets a much smaller Adhoc allowance than one set to **Adhoc**. See [Limited Concurrent Runs](#limited-concurrent-runs).
+
+**I tried to switch my workflow's Dispatch Mode to Adhoc and got an error about the queue. Why?**
+Coral won't switch a workflow to Adhoc while it still has requests in **Queued** or **Locked** status — the whole save is rejected, including any other changes you made at the same time. Clear the queue and retry. See [Switching to Adhoc Requires an Empty Queue](#switching-to-adhoc-requires-an-empty-queue).
+
+**Will switching my workflow to Adhoc affect my existing workspaces?**
+Yes. A successful switch automatically expires the workflow's existing workspaces, since Adhoc runs don't reuse them. See [Workspaces Are Cleaned Up When You Switch to Adhoc](#workspaces-are-cleaned-up-when-you-switch-to-adhoc).
+

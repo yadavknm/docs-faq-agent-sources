@@ -1,0 +1,30 @@
+---
+title: Cross Functional
+---
+
+# {frontmatter.title}
+
+The following sections describes how PCM supports the different systems that are part of the QSWAT ecosystem.
+
+## Systems Overview
+
+![qswat-systems-overview](images/qswat-systems-overview.png)
+
+### How QSWAT Systems Use Taxonomy
+
+- Package Warehouse (PW)
+  - Uses Component definitions (with Area/Subsystem ownership) to run CI tasks, create labels, and promote from DEV to REL.
+  - Relies on N2K-enabled mailing lists for notifications and Perforce access bindings.
+
+- ARIS
+  - Consumes Image compositions and ownership lists to integrate Component labels into Images and roll Images into Products.
+  - Coordinates with Program Manager and Integration Team lists maintained in the Taxonomy context.
+
+- Tiberium
+  - Build engine executing flows that ARIS orchestrates based on PCM definitions.
+
+- Orbit
+  - CRs and CTs reference Components, Images, and Products; Taxonomy-sourced lists and approval policies determine routing and visibility.
+
+- ODS
+  - Aggregates data from PCM/Polaris, PW, ARIS, and Orbit.

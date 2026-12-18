@@ -1,0 +1,144 @@
+---
+title: Setup Guide
+---
+
+# {frontmatter.title}
+
+Coral MCP is a remote MCP server for MCP-compatible assistants and clients. It provides controlled access to Coral workflows, runs, configuration history, and evaluation operations.
+
+## Prerequisites
+
+- Network access to Qualcomm internal endpoints through Qualnet or VPN.
+- Required Coral MCP group membership: `access.sw.qswat.coral.workflows`.
+- An MCP-compatible client with access to its MCP server configuration.
+- Permission to view or change the target Coral workflow.
+
+## Connect to Coral MCP
+
+Configure a remote MCP server in your client using this endpoint:
+
+`https://qswat-api.qualcomm.com/coral/mcp`
+
+Name the server `coral-mcp` so it is easy to identify in your client. Restart the client after changing its MCP configuration if required.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http coral-mcp https://qswat-api.qualcomm.com/coral/mcp
+```
+
+### Codex
+
+```bash
+codex mcp add coral-mcp --url https://qswat-api.qualcomm.com/coral/mcp
+```
+
+### OpenCode
+
+```bash
+opencode mcp add coral-mcp --url https://qswat-api.qualcomm.com/coral/mcp
+```
+
+## Verify the Connection
+
+Open your client's MCP server list or configuration view and verify that `coral-mcp` is connected and available. If your client presents an authentication prompt, complete it before using the tools.
+
+Use a read-only request to confirm that Coral MCP can access your workflow data:
+
+> `Show the configuration for Coral workflow <workflow-name> in organization <org-name>.`
+
+## Service Account Token Flow
+
+Use this flow for headless MCP clients and service accounts. The service account signs in through the MCP access UI, creates a token, and supplies that token on every Coral MCP request.
+
+### Endpoints
+
+| Purpose | URL |
+| --- | --- |
+| MCP access UI | [https://qswat.qualcomm.com/mcp/access](https://qswat.qualcomm.com/mcp/access) |
+| Coral MCP | [https://qswat-api.qualcomm.com/coral/mcp](https://qswat-api.qualcomm.com/coral/mcp) |
+
+### Create an MCP Token
+
+1. Open [https://qswat.qualcomm.com/mcp/access](https://qswat.qualcomm.com/mcp/access).
+2. Sign in with the service account credentials and complete MFA.
+3. Select **Create MCP Token**.
+4. Copy the token immediately and store it in the client environment as `CORAL_MCP_TOKEN`.
+
+The token must never be committed to source control or included directly in a shared client configuration.
+
+### Claude Configuration
+
+Add this server definition to the Claude MCP configuration file (`.claude.json`):
+
+```json
+{
+  "mcpServers": {
+    "coral": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://qswat-api.qualcomm.com/coral/mcp",
+        "--header",
+        "Authorization: Bearer ${CORAL_MCP_TOKEN}",
+        "--header",
+        "x-user-id: USERNAME_TO_IMPERSONATE"
+      ]
+    }
+  }
+}
+```
+
+### Codex Configuration
+
+Add this server definition to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.coral]
+url = "https://qswat-api.qualcomm.com/coral/mcp"
+
+[mcp_servers.coral.http_headers]
+Authorization = "Bearer ${CORAL_MCP_TOKEN}"
+"x-user-id" = "USERNAME_TO_IMPERSONATE"
+```
+
+### OpenCode Configuration
+
+Add this server definition to `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "mcp": {
+    "coral-mcp": {
+      "type": "remote",
+      "url": "https://qswat-api.qualcomm.com/coral/mcp",
+      "headers": {
+        "Authorization": "Bearer {env:CORAL_MCP_TOKEN}",
+        "x-user-id": "USERNAME_TO_IMPERSONATE"
+      }
+    }
+  }
+}
+```
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Server is unavailable | Verify VPN or Qualnet connectivity and the Coral MCP endpoint. |
+| Authentication is denied | Verify group membership, token validity, and service-account MFA completion. |
+| Workflow data is unavailable | Verify the organization, workflow name, and your Coral permissions. |
+| Client does not show the server | Restart the client after saving its MCP configuration. |
+
+## Quick Sanity Checks
+
+> `Get recent runs for Coral workflow <workflow-name> in organization <org-name>.`
+
+> `Get the pass rate for the last week for Coral workflow <workflow-name> in organization <org-name>.`
+
+> `Triage Coral workflow run <run-guid> and explain whether retrying is recommended.`
+
+## Support
+
+For questions, issues, or feedback regarding Coral MCP, contact [CORALHELP](mailto:coralhelp@qualcomm.com).

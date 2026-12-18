@@ -1,0 +1,34 @@
+---
+title: Clone Sub Workflow
+---
+
+# {frontmatter.title}
+
+When building a workflow with parallel fanout steps, you can clone an existing child template to create a similar sub-workflow without reconfiguring it from scratch. The clone gets a new name and regenerated source identifiers, and starts with no nested child workflows of its own.
+
+## How to clone a sub workflow
+
+1. Open the **Template** step in the workflow create or edit wizard.
+2. Click a fanout step to expand the **Child Templates** panel.
+3. Click the **Clone** icon on the child template you want to copy.
+4. In the **Clone Child Template** dialog:
+   - Enter a **Name** for the clone. A default name is pre-filled (e.g. `my-workflow_clone`); if that name is already taken, the next available suffix is suggested (`_clone_2`, `_clone_3`, etc.).
+   - The **Workflow Template** and **URL** fields are read-only and reflect the source template.
+5. Click **Clone**.
+
+The cloned child template appears in the list and is ready to configure.
+
+![clone-sub-workflow](../../images/clone-sub-workflow.gif)
+
+## What is copied
+
+| Property | Behavior |
+|---|---|
+| Workflow template & URL | Copied from source |
+| Input configuration | Copied from source |
+| Nested child workflows | **Not copied** — the clone starts with no child workflows |
+
+## Constraints
+
+- The clone button is disabled when the workflow is in [Advanced Request](/coral/workflow-platform/features/create-advanced-request) mode.
+- Names must be alphanumeric and may contain hyphens (`-`) and underscores (`_`). Names must be unique within the same fanout step.

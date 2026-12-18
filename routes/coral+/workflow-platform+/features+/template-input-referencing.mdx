@@ -1,0 +1,101 @@
+---
+title: Template Input Referencing
+---
+
+# {frontmatter.title}
+
+When configuring a workflow template in the Coral UI, **text and textarea inputs** support referencing the value of another input using the `${{inputs.inputId}}` syntax. The UI resolves these references in real time, allowing you to build dynamic input values that automatically reflect changes in the inputs they depend on.
+
+![template-input-referencing](../../images/template-input-referencing/template-input-referencing.gif)
+
+## Syntax
+
+To reference another input, use the following syntax in any text or textarea input field:
+
+```
+${{inputs.inputId}}
+```
+
+Where `inputId` is the ID of another input defined in the same workflow template.
+
+> **Note:** Whitespace inside the delimiters is also supported — `${{ inputs.inputId }}` works the same as `${{inputs.inputId}}`.
+
+You can also embed a reference within a larger string:
+
+```
+exit 0; ${{inputs.build.containerImage}}
+```
+
+## Copy Reference
+
+Every input has a **copy icon** next to it. Clicking it copies the reference expression `${{inputs.inputId}}` for that input to your clipboard, making it easy to paste into other input fields without having to type the ID manually.
+
+![copy-reference](../../images/template-input-referencing/copy-reference.png)
+
+## Preview Resolved Value
+
+Each text and textarea input also has a **preview icon** next to it. When an input contains a `${{inputs.xxx}}` reference, the icon becomes active:
+
+- **Hover** over the icon to see a tooltip showing the resolved value.
+- **Click** the icon to apply the resolved value permanently to the input.
+
+![preview-resolved-value](../../images/template-input-referencing/preview-resolved-value.png)
+
+If an input does not contain any `${{inputs.xxx}}` references, the preview icon is disabled and shows **"No input references to preview"** on hover.
+
+![no-input-references](../../images/template-input-referencing/no-input-references.png)
+
+After clicking the preview icon, the input displays its resolved value directly in the template configuration panel.
+
+![build-resolved-value](../../images/template-input-referencing/build-resolved-value.png)
+
+## Nested References
+
+References can be chained — an input can reference another input that itself contains a reference. The UI resolves the full chain transitively.
+
+**Example:**
+- **Build Container Image** = `019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/coral.syncutilities:dev-20260118.1`
+- **Build Command** = `exit 0; ${{inputs.build.containerImage}}`
+- **Full Build Command** = `${{inputs.build.command}}`
+
+Hovering the preview icon on **Build Command** shows the fully resolved value: `exit 0; 019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/coral.syncutilities:dev-20260118.1`
+
+![nested-reference](../../images/template-input-referencing/nested-reference.png)
+
+## Validation
+
+### Reference Not Found
+
+If you type a reference to an input ID that does not exist in the template, a real-time validation error is shown below the field:
+
+```
+Reference not found: ${{inputs.build.commands}}
+```
+
+![reference-not-found](../../images/template-input-referencing/reference-not-found.png)
+
+### Circular Reference Detection
+
+If two or more inputs reference each other — directly or through a chain — the UI detects the cycle and shows a **circular reference error** on all affected inputs, displaying the full cycle path:
+
+```
+Circular reference detected: ${{inputs.build.command}} → ${{inputs.build.fullBuildCommand}} → ${{inputs.build.command}}
+```
+
+![circular-reference](../../images/template-input-referencing/circular-reference.png)
+
+## Resolved Values in Workflow Runs
+
+Once a workflow run is triggered, all `${{inputs.xxx}}` references are fully resolved before execution. The resolved values are visible in two places:
+
+### Inputs Panel
+
+On the Workflow Run page, the **Inputs** side panel displays all input values as they were passed to the run. Any references like `${{inputs.build.command}}` are shown with their fully resolved values.
+
+![runs-info-panel](../../images/template-input-referencing/runs-info-panel.png)
+
+### Logs
+
+The resolved values are also visible in the workflow run logs, confirming that the references were correctly resolved before the workflow executed.
+
+![logs-resolved-value](../../images/template-input-referencing/logs-resolved-value.png)

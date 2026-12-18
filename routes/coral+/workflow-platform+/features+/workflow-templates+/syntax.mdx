@@ -1,0 +1,996 @@
+---
+title: Workflow Syntax For Coral Workflow
+---
+
+# {frontmatter.title}
+
+<span style={{ color: '#656d76' }}>
+  A workflow is a configurable automated process made up of one or more jobs. You must create a YAML file to define your
+  workflow configuration. The official GitHub Actions workflow syntax is available on
+  https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions.
+</span>
+
+Although Coral Workflow and GitHub Actions are defined similarly, please see the following chart in order to identify syntax / feature support differences between the two.
+
+## `run-name`
+
+Use the top-level `run-name` field to give each workflow run a descriptive name. The value is evaluated when the run is submitted and can combine text with expressions from these contexts:
+
+- `inputs`
+- `vars`
+- `coral.vars.<config>`
+- `coral.workflow.workflowId`
+
+For example, include submitted inputs and a variable in the run name:
+
+```yaml
+run-name: Build ${{ inputs.target }} for ${{ vars.environment }}
+```
+
+You can also identify a run by using an organization configuration and the workflow ID:
+
+```yaml
+run-name: ${{ coral.vars.release.product }}-${{ coral.vars.release.version }} (${{ coral.workflow.workflowId }})
+```
+
+Because Coral evaluates `run-name` at submission time, contexts produced during execution, such as job or step outputs, are not available.
+
+## GitHub Actions Syntax
+
+### Legend
+
+- ✅ Support
+- 🕒 Planned Support
+- ⚠️ Limited Support
+- ❌ No Support
+
+| Syntax                                                                                                                                                                                                                   | GitHub Actions | Coral Workflow |                                    Details                                     |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------: | :------------: | :----------------------------------------------------------------------------: |
+| [`name`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#name)                                                                                                                   |       ✅       |       ❌       |                                                                                |
+| [`description`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#name)                                                                                                            |       ✅       |       ❌       |                A description for your workflow or reusable workflow             |
+| [`run-name`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#run-name)                                                                                                           |       ✅       |       ✅       | See [`run-name`](#run-name) usage and examples. |
+| [`on`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#on)                                                                                                                       |       ✅       |       🕒       |                                                                                |
+| [`on.<event_name>.types`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onevent_nametypes)                                                                                     |       ✅       |       🕒       |                                                                                |
+| [`on.<pull_request\|pull_request_target>.<branches\|branches-ignore>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpull_requestpull_request_targetbranchesbranches-ignore) |       ✅       |       🕒       |                                                                                |
+| [`on.push.<branches\|tags\|branches-ignore\|tags-ignore>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushbranchestagsbranches-ignoretags-ignore)                         |       ✅       |       🕒       |                                                                                |
+| [`on.<push\|pull_request\|pull_request_target>.<paths\|paths-ignore>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore)   |       ✅       |       🕒       |                                                                                |
+| [`on.schedule`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onschedule)                                                                                                      |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_call)                                                                                            |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call.inputs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_callinputs)                                                                               |       ✅       |       ✅       |                                                                                |
+| [`on.workflow_call.inputs.<input_id>.type`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_callinputsinput_idtype)                                                   |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call.outputs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_calloutputs)                                                                             |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call.secrets`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_callsecrets)                                                                             |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call.secrets.<secret_id>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_callsecretssecret_id)                                                        |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_call.secrets.<secret_id>.required`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_callsecretssecret_idrequired)                                       |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_run.<branches\|branches-ignore>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_runbranchesbranches-ignore)                                           |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_dispatch`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_dispatch)                                                                                    |       ✅       |       🕒       |                                                                                |
+| [`on.workflow_dispatch.inputs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_dispatchinputs)                                                                       |       ✅       |       ✅       |                                                                                |
+| [`on.workflow_dispatch.inputs.<input_id>.required`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_dispatchinputsinput_idrequired)                                   |       ✅       |       ✅       |                                                                                |
+| [`on.workflow_dispatch.inputs.<input_id>.type`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onworkflow_dispatchinputsinput_idtype)                                           |       ✅       |       🕒       |                                                                                |
+| [`permissions`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#permissions)                                                                                                     |       ✅       |       ❌       |                                                                                |
+| [`env`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#env)                                                                                                                     |       ✅       |       🕒       |                                                                                |
+| [`defaults`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#defaults)                                                                                                           |       ✅       |       🕒       |                                                                                |
+| [`defaults.run`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#defaultsrun)                                                                                                    |       ✅       |       🕒       |                                                                                |
+| [`defaults.run.shell`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#defaultsrunshell)                                                                                         |       ✅       |       ✅       |          See [Custom Shell Configuration](#custom-shell-configuration)         |
+| [`defaults.run.working-directory`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#defaultsrunworking-directory)                                                                 |       ✅       |       🕒       |                                                                                |
+| [`concurrency`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency)                                                                                                     |       ✅       |       ❌       |                                                                                |
+| [`concurrency`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency)                                                                                                     |       ✅       |       ❌       |                                                                                |
+| [`jobs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobs)                                                                                                                   |       ✅       |       ⚠️       |                                                                                |
+| [`jobs.<job_id>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_id)                                                                                                    |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.name`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idname)                                                                                           |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.permissions`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idpermissions)                                                                             |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.needs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds)                                                                                         |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.if`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idif)                                                                                               |       ✅       |       ✅       |   Use [coral.actions/run-conditions](#jobsjob_idcoralactionsrun-conditions)    |
+| [`jobs.<job_id>.runs-on`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idruns-on)                                                                                     |       ✅       |       ⚠️       |         Full support for coral resources, planned support for runners          |
+| [`jobs.<job_id>.environment`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idenvironment)                                                                             |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.concurrency`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idconcurrency)                                                                             |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.outputs`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idoutputs)                                                                                     |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.env`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idenv)                                                                                             |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.defaults`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_iddefaults)                                                                                   |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.defaults.run`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_iddefaultsrun)                                                                            |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.defaults.run.shell`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_iddefaultsrunshell)                                                                 |       ✅       |       ✅       |          See [Custom Shell Configuration](#custom-shell-configuration)         |
+| [`jobs.<job_id>.defaults.run.working-directory`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_iddefaultsrunworking-directory)                                         |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.steps`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idsteps)                                                                                         |       ✅       |       ⚠️       |                                                                                |
+| [`jobs.<job_id>.steps[*].id`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsid)                                                                                 |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.steps[*].if`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsif)                                                                                 |       ✅       |       ✅       | Use [coral.actions/run-conditions](#jobsjob_idstepscoralactionsrun-conditions) |
+| [`jobs.<job_id>.steps[*].name`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsname)                                                                             |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.steps[*].uses`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsuses)                                                                             |       ✅       |       🕒       |           Currently only supports [Special Actions](#SpecialActions)           |
+| [`jobs.<job_id>.steps[*].run`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun)                                                                               |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.steps[*].working-directory`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsworking-directory)                                                   |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.steps[*].shell`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsshell)                                                                           |       ✅       |       ✅       |          See [Custom Shell Configuration](#custom-shell-configuration)         |
+| [`jobs.<job_id>.steps[*].with`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepswith)                                                                             |       ✅       |       🕒       |           Currently only supports [Special Actions](#SpecialActions)           |
+| [`jobs.<job_id>.steps[*].with.args`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepswithargs)                                                                    |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.steps[*].with.entrypoint`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepswithentrypoint)                                                        |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.steps[*].env`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsenv)                                                                               |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.steps[*].continue-on-error`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepscontinue-on-error)                                                   |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.steps[*].timeout-minutes`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepstimeout-minutes)                                                       |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.timeout-minutes`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idtimeout-minutes)                                                                     |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.cancel-timeout-minutes`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcancel-timeout-minutes)                                                        |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.strategy`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategy)                                                                                   |       ✅       |       ⚠️       |                                                                                |
+| [`jobs.<job_id>.strategy.matrix`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategymatrix)                                                                      |       ✅       |       ⚠️       |                                                                                |
+| [`jobs.<job_id>.strategy.matrix.include`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategymatrixinclude)                                                       |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.strategy.matrix.exclude`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategymatrixexclude)                                                       |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.strategy.fail-fast`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategyfail-fast)                                                                |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.strategy.max-parallel`](http://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategymax-parallel)                                                           |       ✅       |       ❌       |                     By default no max-parallel is enforced                     |
+| [`jobs.<job_id>.continue-on-error`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontinue-on-error)                                                                 |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.container`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainer)                                                                                 |       ✅       |       🕒       |    Use [coral.actions/container](#jobsjob_idcontainercoralactionscontainer)    |
+| [`jobs.<job_id>.container.image`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainerimage)                                                                      |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.container.credentials`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainercredentials)                                                          |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.container.env`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainerenv)                                                                          |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.container.ports`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainerports)                                                                      |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.container.volumes`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontainervolumes)                                                                  |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.container.options`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idcontaineroptions)                                                                  |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.services`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservices)                                                                                   |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.image`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservicesservice_idimage)                                                 |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.credentials`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservices)                                                          |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservicesservice_idcredentials)                                                              |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.env`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservices)                                                                  |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.ports`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservicesservice_idports)                                                 |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.volumes`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservicesservice_idvolumes)                                             |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.services.<service_id>.options`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idservicesservice_idoptions)                                             |       ✅       |       ❌       |                                                                                |
+| [`jobs.<job_id>.uses`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_iduses)                                                                                           |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.with`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idwith)                                                                                           |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.with.<input_id>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idwithinput_id)                                                                        |       ✅       |       ✅       |                                                                                |
+| [`jobs.<job_id>.secrets`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idsecrets)                                                                                     |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.secrets.inherit`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idsecretsinherit)                                                                      |       ✅       |       🕒       |                                                                                |
+| [`jobs.<job_id>.secrets.<secret_id>`](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idsecretssecret_id)                                                                |       ✅       |       🕒       |                                                                                |
+
+## Custom Coral Workflow Syntax
+
+### `on.workflow_call.inputs.<input_id>."coral.actions/metadata"`
+
+A map of metadata that can store arbitrary data for the caller to retrieve later.
+
+#### Example of `on.workflow_call.inputs.<input_id>."coral.actions/metadata"`
+
+```yaml
+on:
+  workflow_call:
+    inputs:
+      workflow_input1:
+        coral.actions/metadata:
+          key: value
+```
+
+### `on.workflow_dispatch.inputs.<input_id>."coral.actions/metadata"`
+
+A map of metadata that can store arbitrary data for the caller to retrieve later.
+
+#### Example of `on.workflow_dispatch.inputs.<input_id>."coral.actions/metadata"`
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      workflow_input1:
+        coral.actions/metadata:
+          key: value
+```
+
+### `defaults."coral.actions/configuration"`
+
+A map of workflow specific configurations used to adjust coral-specific execution parameters.
+
+#### Example of `defaults."coral.actions/configuration"`
+
+```yaml
+defaults:
+  coral.actions/configuration:
+    application: BAAS QA
+    external-id: ${{ inputs.externalId }}
+    labels: ${{ inputs.labels }}
+    overrides:
+      applicationSettings:
+        - name: JenkinsJobPipelineDynamicGroovyVersion
+          value: v2
+        - name: JenkinsJobPipelineName
+          value: job-pipeline-v2
+```
+
+### `defaults.runs-on`
+
+A default resource can be configured for all jobs without a resource.
+
+### `defaults.runs-on."coral.actions/resource"`
+
+A Coral custom resource that can be configured for cloud or onprem.
+
+#### Example of `defaults.runs-on."coral.actions/resource"`
+
+```yaml
+defaults:
+  runs-on:
+    coral.actions/resource:
+      compute:
+        minimum-memory-gb: ${{ inputs.compute.minimumMemory }}
+        provider: ${{ inputs.compute.provider }}
+        architecture: ${{ inputs.compute.architecture }}
+        os: ${{ inputs.compute.os }}
+        containment: ${{ inputs.compute.containment }}
+      workspace:
+        size-gb: ${{ inputs.workspaceSizeInGB }}
+```
+
+### `defaults.runs-on."coral.actions/resource".compute`
+
+A compute configuration used to determine the allocated resource for the workflow.
+
+### `defaults.runs-on."coral.actions/resource".compute.minimum-memory-gb`
+
+Mininum memory required for a resource to run this workflow.
+
+### `defaults.runs-on."coral.actions/resource".compute.compute-type`
+
+The type of compute resource to allocate.
+
+### `defaults.runs-on."coral.actions/resource".compute.preferred-generation`
+
+The preferred hardware generation for the compute type.
+
+#### Options of `defaults.runs-on."coral.actions/resource".compute.preferred-generation`
+
+- Current
+- Edge
+
+### `defaults.runs-on."coral.actions/resource".machine-image`
+
+Amazon machine image of the resource running the workflow (Cloud only).
+
+### `defaults.runs-on."coral.actions/resource".provider`
+
+Source of provided resource.
+
+#### Options of `defaults.runs-on."coral.actions/resource".provider`
+
+- Qualcomm
+- AWS
+
+### `defaults.runs-on."coral.actions/resource".site`
+
+Location resource filter.
+
+#### Options of `defaults.runs-on."coral.actions/resource".site`
+
+- SanDiego
+
+### `defaults.runs-on."coral.actions/resource".host`
+
+Specific host resource filter for on-premise workflow.
+
+### `defaults.runs-on."coral.actions/resource".purpose`
+
+Purpose or intended use case for the resource allocation.
+
+### `defaults.runs-on."coral.actions/resource".platformType`
+
+Platform type specification for the resource.
+
+### `defaults.runs-on."coral.actions/resource".architecture`
+
+Processor architecture resource filter.
+
+#### Options of `defaults.runs-on."coral.actions/resource".architecture`
+
+- AMD64
+
+### `defaults.runs-on."coral.actions/resource".os`
+
+System OS resource filter.
+
+#### Options of `defaults.runs-on."coral.actions/resource".os`
+
+- Ubuntu22.04
+- Ubuntu20.04
+- ...
+
+### `defaults.runs-on."coral.actions/resource".containment`
+
+Containenment filter for requested resource
+
+#### Options of `defaults.runs-on."coral.actions/resource".containment`
+
+- Qualnet
+- AWS
+
+### `defaults.runs-on."coral.actions/resource".workspace`
+
+Workspace configuration used to determine the storage allocated for the workflow.
+
+### `defaults.runs-on."coral.actions/resource".workspace.workspace-id`
+
+A unique id used to request a pre-existing workspace.
+
+### `defaults.runs-on."coral.actions/resource".workspace.size-gb`
+
+Sets the provisioned storage size of a newly requested volume in GB.
+
+### `defaults.runs-on."coral.actions/resource".workspace.size-bytes`
+
+Sets the provisioned storage size of a newly requested volume in bytes. Can be used as an alternative to `size-gb` when a more precise size is required.
+
+### `defaults.runs-on."coral.actions/resource".workspace.iops`
+
+Sets the iops of a newly requested volume.
+
+### `defaults.runs-on."coral.actions/resource".workspace.throughput-in-mibps`
+
+Sets the throughput of a newly requested volume.
+
+### `defaults.runs-on."coral.actions/resource".workspace.workspace-type`
+
+The type of workspace to provision.
+
+Note: `NvmeSSD` is only supported when `compute-type` is `MemoryOptimized` or `ComputeOptimized`. Use `NvmeSSD` when targeting AWS EC2 "d" type instances (e.g. m5d, c5d, r5d), which come with local NVMe SSD storage.
+
+### `defaults.runs-on."coral.actions/resource".workspace.sliding-expiration-in-minutes`
+
+The sliding expiration time in minutes for the workspace.
+
+### `defaults.runs-on."coral.actions/resource".workspace.absolute-expiration-in-minutes`
+
+The absolute expiration time in minutes for the workspace.
+
+### `defaults.runs-on."coral.actions/resource".workspace.labels`
+
+Labels to apply to the workspace for identification and filtering.
+
+### `jobs.<job_id>."coral.actions/enabled"`
+
+Enables or disables the job from execution within the workflow. Disabled jobs are hidden from the returned workflow when requested.
+
+### `jobs.<job_id>."coral.actions/file-realizations"`
+
+An array of files to create on the workspace of the launched job.
+Files include a `destination-file-path` where the file will be realized and a base64 encoded content `base64-content`
+
+#### Example of `jobs.<job_id>."coral.actions/file-realizations"`
+
+```yaml
+jobs:
+  sync:
+    coral.actions/file-realizations:
+      - destination-file-path: '%workspace_dir%/.coral/syncSpec.json'
+        base64-content: '[base64-content]'
+```
+
+### `jobs.<job_id>."coral.actions/labels"`
+
+An array of labels used to tag the workflow with data.
+
+### `jobs.<job_id>."coral.actions/metadata"`
+
+A map of metadata that can store arbitrary data for the caller to retrieve later.
+
+### `jobs.<job_id>."coral.actions/run-conditions"`
+
+You can use `coral.actions/run-conditions` to apply special conditions based on the execution result of previous jobs.
+
+#### Example of `jobs.<job_id>."coral.actions/run-conditions"`
+
+```yaml
+jobs:
+  build:
+    coral.actions/run-conditions:
+      - name: sync
+        outcomes:
+          - Succeeded
+      - name: fetch-containers
+        outcomes:
+          - Succeeded
+```
+
+### `jobs.<job_id>."coral.actions/secrets"`
+
+Secrets configuration can be used to request specific secrets configured within AWS on your Qualcomm account.
+Coral will request the corresponding secrets and make them available on the filesystem during the workflow run.
+
+### `jobs.<job_id>."coral.actions/async"`
+
+Asyncronous execution of certain jobs is supported only for reusable workflow and dynamic workflow.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"`
+
+Dynamic workflows are reusable workflows which support expressions on the `uses` and `with` field.
+Support for expressions on `uses` means that the launched reusable workflow can be configured via input context / configuration.
+
+#### Example of `jobs.<job_id>."coral.actions/dynamic-workflow"`
+
+```yaml
+jobs:
+  builds:
+    coral.actions/dynamic-workflow:
+      strategy:
+        matrix:
+          builds: ${{ inputs.builds }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.with }}
+      name: ${{ matrix.builds.name }}
+```
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".name`
+
+The name of the dynamic workflow job.
+Can be set from the matrix context to assign a unique name for every launched dynamic job.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".uses`
+
+The selected reusable workflow to launch the dynamic workflow.
+Can be set from the matrix context to assign a unique workflow for every launched dynamic job.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".with`
+
+The values to launch the reusable workflows with.
+Can be set from the matrix context to assign unique launch values for every launched dynamic job.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".secrets`
+
+Supported in parsing, but pending support in WAAS system. 🕒
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idsecrets)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".needs`
+
+Use `jobs.<job_id>."coral.actions/dynamic-workflow".needs` to identify any jobs that must complete successfully before this job will run.
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".if`
+
+Supported in parsing, but pending support in WAAS system. 🕒
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idif)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".permissions`
+
+Supported in parsing, but pending support in WAAS system. 🕒
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idpermissions)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".concurrency`
+
+Supported in parsing, but pending support in WAAS system. 🕒
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idpermissions)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow".strategy`
+
+Mainly used for `jobs.<job_id>."coral.actions/dynamic-workflow".strategy.matrix` as a way to launch unique reusable workflows dynamically based off of workflow inputs.
+See [shared documentation](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstrategy)
+
+#### `coral.actions/defer`
+
+Setting `coral.actions/defer: true` inside `strategy.matrix` delays expansion of the dynamic workflow job until all upstream jobs listed in `needs` have completed, rather than expanding at submission time.
+
+This enables `strategy.matrix` values and `with` inputs to use any `coral.*` context expression — including job, workflow, and step context — such as `${{ coral.jobs.<job-name>.user.<field> }}`, `${{ coral.workflow.user.<field> }}`, and `${{ coral.steps.<step-name>.user.<field> }}`.
+
+```yaml
+jobs:
+  dynamic-builds:
+    coral.actions/dynamic-workflow:
+      strategy:
+        matrix:
+          coral.actions/defer: true
+          builds: ${{ coral.jobs.generate-config.user.buildTargets }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.target }}
+    needs:
+      - generate-config
+```
+
+See [Deferred Dynamic Workflow Examples](./examples-dynamic-deferred) for a full walkthrough.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"."coral.actions/async"`
+
+Asyncronous execution of certain jobs is supported only for reusable workflow and dynamic workflow.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"."coral.actions/disable-parallel"`
+
+Disables parallel execution of the reusable workflow jobs.
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"."coral.actions/run-conditions"`
+
+See [shared documentation](#jobsjob_idcoralactionsrun-conditions)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"."coral.actions/enabled"`
+
+See [shared documentation](#jobsjob_idcoralactionsenabled)
+
+### `jobs.<job_id>."coral.actions/dynamic-workflow"."coral.actions/metadata"`
+
+See [shared documentation](#onworkflow_callinputsinput_idcoralactionsmetadata)
+
+### `jobs.<job_id>.container."coral.actions/container"`
+
+A custom Coral container configuration for a container from which a job executes.
+Coral container configuration supports most configurations available within docker compose.
+
+#### Example of `jobs.<job_id>.container."coral.actions/container"`
+
+```yaml
+jobs:
+  merge-check:
+    container:
+      coral.actions/container:
+        images:
+          - image: 019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/ci.orion.utilities:${{ inputs.orionUtilitiesTag }}
+            name: orion-utilities
+            entry-point:
+              - /bin/bash
+              - -c
+            init: false
+            essential: true
+            primary: true
+            mounts:
+              - container-path: /bin/orion_utilities
+                read-only: true
+                source-volume: orion-utilities
+        volumes:
+          - name: orion-utilities
+```
+
+### `jobs.<job_id>.container."coral.actions/container".images`
+
+The container to launch in the docker compose. You may provide multiple containers to launch simultaneously.
+
+### `jobs.<job_id>.container."coral.actions/container".images.dependencies`
+
+Container dependencies if multiple containers are being launched.
+
+### `jobs.<job_id>.container."coral.actions/container".images.name`
+
+The name of the the container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.entry-point`
+
+The entry point command of the container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.env`
+
+The environment variables of the container, passed in a `KEY=VAL` array syntax.
+
+### `jobs.<job_id>.container."coral.actions/container".images.image`
+
+The container image.
+
+### `jobs.<job_id>.container."coral.actions/container".images.init`
+
+Set container as an init container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.essential`
+
+Set container as an essential container. Essential containers must start in order to launch the task.
+
+### `jobs.<job_id>.container."coral.actions/container".images.primary`
+
+Set container as an primary container. Primary containers are the container assigned to run the commands in the step. There can only be one primary container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.user`
+
+The user to run the container as.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check`
+
+Health check configuration for the container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check.test`
+
+The test command to run to check container health.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check.interval`
+
+The interval between health checks.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check.timeout`
+
+The timeout for health check operations.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check.retries`
+
+The number of retries before considering the container unhealthy.
+
+### `jobs.<job_id>.container."coral.actions/container".images.health-check.start-period`
+
+The initialization time before starting health checks.
+
+### `jobs.<job_id>.container."coral.actions/container".images.mounts`
+
+Volume mounts in the container.
+
+### `jobs.<job_id>.container."coral.actions/container".images.command`
+
+Command to run as part of the container. This is relevant for non-primary sidecar containers.
+
+### `jobs.<job_id>.container."coral.actions/container".is-active`
+
+Set container as an active container.
+
+### `jobs.<job_id>.container."coral.actions/container".volumes`
+
+Configure the volumes available as part of the docker compose. These volumes can be generic shared volumes in docker or contain a host mount.
+
+### `jobs.<job_id>.runs-on."coral.actions/resource"`
+
+See [shared documentation](#defaultsruns-oncoralactionsresource)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".compute`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcecompute)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".compute.compute-type`
+
+The type of compute resource to allocate.
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".compute.preferred-generation`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcecomputepreferred-generation)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".compute.minimum-memory-gb`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcecomputeminimum-memory-gb)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".machine-image`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcemachine-image)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".provider`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceprovider)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".site`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcesite)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".architecture`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcearchitecture)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".platform-type`
+
+Platform type specification for the resource.
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".purpose`
+
+Purpose or intended use case for the resource allocation.
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".os`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceos)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".containment`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourcecontainment)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspace)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.workspace-id`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspaceworkspace-id)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.size-gb`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspacesize-gb)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.size-bytes`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspacesize-bytes)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.iops`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspaceiops)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.throughput-in-mibps`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspacethroughput-in-mibps)
+
+### `jobs.<job_id>.runs-on."coral.actions/resource".workspace.workspace-type`
+
+See [shared documentation](#defaultsruns-oncoralactionsresourceworkspaceworkspace-type)
+
+### `jobs.<job_id>.steps[*]."coral.actions/enabled"`
+
+See [shared documentation](#jobsjob_idcoralactionsenabled)
+
+### `jobs.<job_id>.steps[*]."coral.actions/expected-exit-codes"`
+
+An array of expected exit codes from running the step's command. Any unexpected exit codes will result in an error.
+
+#### Example of `jobs.<job_id>.container."coral.actions/container"`
+
+```yaml
+jobs:
+  build:
+    steps:
+      - run: 'echo build'
+        coral.actions/expected-exit-codes: [0]
+```
+
+### `jobs.<job_id>.steps[*]."coral.actions/expected-artifacts"`
+
+An array of expected artifacts after running the step's command. Any missing files will result in an error.
+
+### `jobs.<job_id>.steps[*]."coral.actions/metadata"`
+
+See [shared documentation](#onworkflow_callinputsinput_idcoralactionsmetadata)
+
+### `jobs.<job_id>.steps[*]."coral.actions/artifacts-to-remove-pre-command"`
+
+An array of expected artifacts to clean up from the workspace before running the step's command.
+
+### `jobs.<job_id>.steps[*]."coral.actions/artifacts-to-remove-post-command"`
+
+An array of expected artifacts to clean up from the workspace after running the step's command.
+
+### `jobs.<job_id>.steps[*]."coral.actions/run-conditions"`
+
+See [shared documentation](#jobsjob_idcoralactionsrun-conditions)
+
+## <span id="SpecialActions">Special Coral Uses Actions (`steps[*].uses`)</span>
+
+### `!WAAS/CopyWorkspaceArtifacts`
+
+```
+with:
+  source: "source"
+  artifacts: "{ [key: string]: string }"
+```
+
+Launches a distribution request using WAAS
+
+### `!WAAS/WaitForApproval`
+
+```
+with:
+  timeout: 1000
+```
+
+Launches a wait for user approval step through WAAS.
+A callback url will be provided in the api response which the workflow owner can call in order to resume execution of the workflow.
+
+### `!WAAS/PerforceSync`
+
+```
+with:
+  sync-recipe: "{...}"
+```
+
+Launches a perforce sync step through WAAS.
+
+## Context based syntax and usecases
+
+Context in workflows stores and shares values between workflows, jobs and steps. Pass data, control flow, access information across your workflow.
+
+### Context Keys
+
+All context keys start with `coral.`
+
+| Level | Pattern | Example |
+|-------|---------|---------|
+| Workflow | `coral.workflow.user.<field>` | `coral.workflow.user.env` |
+| Job | `coral.job.user.<field>` | `coral.job.user.build_id` |
+| Step | `coral.step.user.<field>` | `coral.step.user.status` |
+
+### Common Use Cases
+
+| Use Case | Context Key | Example |
+|----------|-------------|---------|
+| Environment flags | `coral.workflow.user.env` | `baas-context set coral.workflow.user.env production` |
+| Build metadata | `coral.job.user.build_id` | `baas-context set coral.job.user.build_id 12345` |
+| Feature flags | `coral.workflow.user.feature_flag` | `baas-context set coral.workflow.user.feature_flag=true` |
+
+### Setting and Getting Context
+
+| Operation | Syntax | Example |
+|-----------|--------|---------|
+| Set | `baas-context set <key> <value>` | `baas-context set coral.workflow.user.env production` |
+| Get | `$(baas-context get <key>)` | `echo "Env: $(baas-context get coral.workflow.user.env)"` |
+
+#### Workflow Level
+```yaml
+jobs:
+  set-context:
+    steps:
+      - name: "step1"
+        run: baas-context set coral.workflow.user.test tested
+
+  get-context:
+    needs: set-context
+    steps:
+      - run: echo '${{coral.workflow.user.test}}'
+```
+
+#### Job Level
+```yaml
+jobs:
+  set-context:
+    steps:
+      - name: "step1"
+        run: baas-context set coral.job.user.testprop testvalue
+
+  get-context:
+    needs: set-context
+    steps:
+      # Access from previous job using coral.jobs.<job-name>.user.*
+      - run: echo '${{coral.jobs.set-context.user.testprop}}'
+```
+
+#### Step Level
+```yaml
+jobs:
+  set-context:
+    steps:
+      - name: "step1"
+        run: baas-context set coral.step.user.testStep testing
+```
+
+### Preprocessing with Expression Syntax
+
+| Stage | Description | Example |
+|-------|-------------|---------|
+| Before | File contains expression placeholders | `echo "Deploying to ${{coral.workflow.user.env}}"` |
+| After | Coral replaces expressions with values | `echo "Deploying to user_env_value"` |
+
+### Cross-References
+
+When referencing context from other jobs or workflows, use the following pattern:
+
+```yaml
+# Reference another job's context assuming same workflow(job name is "build")
+if: ${{coral.jobs.build.user.status == 'success'}}
+
+# Reference another step's context assuming same job(job name is "build" and step name is step_name)
+if: ${{coral.jobs.build.steps.step_name.user.status == 'completed'}}
+
+# Reference another workflow
+if: ${{coral.workflows.1234.user.env == 'staging'}}
+
+# Reference another job's context of different workflow(job name is "build" and workflow is 1234)
+if: ${{coral.workflows.1234.jobs.build.user.status == 'success'}}
+
+# Reference another step's context which belongs ot a job of different workflow(step name is step_name, job name is "build" and workflow is 1234)
+if: ${{coral.workflows.1234.jobs.build.steps.step_name.user.status == 'completed'}}
+```
+
+**Important:** All context keys are case-sensitive. Job names in context references match exactly as defined in your workflow.
+
+### Using Context Expressions in Matrix and With Fields
+
+Any `coral.*` context expression can be used directly in `strategy.matrix` values and `with` inputs of a dynamic workflow job when `coral.actions/defer: true` is set inside `matrix`. At deferred expansion time, upstream job context is already available from the Context Service, so expressions like `${{ coral.jobs.<job-name>.user.<field> }}`, `${{ coral.workflow.user.<field> }}`, and `${{ coral.steps.<step-name>.user.<field> }}` all resolve correctly.
+
+The upstream job must:
+1. List the consuming job's dependency via `needs`
+2. Write the value in a step using `baas-context set coral.jobs.<job-name>.user.<field> <value>`
+
+```yaml
+jobs:
+  generate-config:
+    steps:
+      - run: baas-context set coral.jobs.generate-config.user.buildTargets '[{"uses":"...","target":"..."}]'
+
+  dynamic-builds:
+    coral.actions/dynamic-workflow:
+      strategy:
+        matrix:
+          coral.actions/defer: true
+          builds: ${{ coral.jobs.generate-config.user.buildTargets }}
+      uses: ${{ matrix.builds.uses }}
+      with: ${{ matrix.builds.target }}
+    needs:
+      - generate-config
+```
+
+### Conditional Execution
+Jobs and/or steps can be run conditionally using context values using the `if` key. Job-level conditions determine if an entire job runs. Step-level conditions control individual steps.
+
+```yaml
+jobs:
+  set-context:
+    steps:
+      - run: baas-context set coral.workflow.user.env production
+
+  deploy:
+    needs: set-context
+    # Job-level condition
+    if: ${{coral.workflow.user.env == "production"}}
+    steps:
+      # Step-level condition
+      - name: Deploy to production
+        if: ${{coral.workflow.user.env == "production"}}
+        run: echo 'Deploying to production'
+```
+
+## Custom Shell Configuration
+
+Coral Workflow supports custom shell configuration, allowing you to specify which interpreter executes your step commands. Shells can be configured at three levels with the following precedence (highest to lowest):
+
+| Level | Syntax | Description |
+|-------|--------|-------------|
+| Step | `jobs.<job_id>.steps[*].shell` | Applies to a specific step only |
+| Job | `jobs.<job_id>.defaults.run.shell` | Applies to all steps in that job |
+| Workflow | `defaults.run.shell` | Applies to all jobs and steps |
+
+If no shell is specified at any level, the container default is used.
+
+### Example
+
+```yaml
+on:
+  workflow_call:
+    inputs:
+      workflowDefaultShell:
+        type: string
+        default: /usr/bin/python3
+      jobDefaultShell:
+        type: string
+        default: /usr/bin/node
+      stepShell:
+        type: string
+        default: /usr/bin/ruby
+
+# Workflow-level default shell (applies to all jobs/steps unless overridden)
+defaults:
+  run:
+    shell: ${{ inputs.workflowDefaultShell }}
+
+runs-on:
+  coral.actions/resource:
+    compute:
+      containment: CCE
+  coral.actions/configuration:
+    application: MyApp
+    external-id: shell-example
+
+jobs:
+  # Uses workflow default shell (python)
+  workflow-default-shell:
+    container:
+      coral.actions/container:
+        images:
+          - image: my-registry.com/my-image:latest
+            name: shell-test
+            entry-point: ['/bin/bash', '-c']
+            init: false
+            primary: true
+            essential: true
+    steps:
+      - run: print("Hello from Python - workflow default!")
+        coral.actions/expected-exit-codes: [0]
+
+  # Job-level default overrides workflow default (node)
+  job-default-shell:
+    defaults:
+      run:
+        shell: ${{ inputs.jobDefaultShell }}
+    container:
+      coral.actions/container:
+        images:
+          - image: my-registry.com/my-image:latest
+            name: shell-test
+            entry-point: ['/bin/bash', '-c']
+            init: false
+            primary: true
+            essential: true
+    steps:
+      - run: console.log("Hello from Node - job default!")
+        coral.actions/expected-exit-codes: [0]
+
+  # Step-level shell overrides job default (ruby)
+  step-level-shell:
+    defaults:
+      run:
+        shell: ${{ inputs.jobDefaultShell }}
+    container:
+      coral.actions/container:
+        images:
+          - image: my-registry.com/my-image:latest
+            name: shell-test
+            entry-point: ['/bin/bash', '-c']
+            init: false
+            primary: true
+            essential: true
+    steps:
+      - run: puts "Hello from Ruby - step level override!"
+        shell: ${{ inputs.stepShell }}
+        coral.actions/expected-exit-codes: [0]
+```
+
+In this example:
+- `workflow-default-shell` job uses Python (from workflow defaults)
+- `job-default-shell` job uses Node.js (job default overrides workflow default)
+- `step-level-shell` job has a Node.js job default, but the step uses Ruby (step shell overrides job default)

@@ -1,0 +1,74 @@
+---
+title: Reset Workspaces
+id: reset-workspaces
+---
+
+# Reset Workspaces
+
+Coral provides the ability to reset workspaces at both the workflow and subworkflow levels.
+
+## Overview
+
+Workspaces enable incremental builds by preserving the build environment across multiple workflow runs. However, certain changes to your workflow configuration require a fresh workspace to ensure correct behavior. Coral provides manual and automatic workspace reset capabilities to handle these scenarios.
+
+## When to Reset Workspaces
+
+You should manually reset workspaces when:
+
+- **Workspace specification changes**: When you modify the workspace configuration in your workflow template
+- **Compute specification changes**: When you change the compute resources (CPU, memory, disk) allocated to your workflow or subworkflow
+- **Build environment changes**: When you update base images, toolchains, or other fundamental build dependencies
+- **Troubleshooting**: When you suspect workspace corruption or want to ensure a clean build environment
+
+## Automatic Workspace Reset
+
+Coral automatically resets workspaces in the following scenarios:
+
+- **Force full build**: When a workflow run is created with the "force full build" option enabled
+- **Incremental builds disabled**: When incremental builds are disabled in the workflow configuration
+
+In these cases, the next workflow run will automatically use a new, clean workspace without requiring manual intervention.
+
+## Manual Workspace Reset at Workflow Level
+
+Resetting the workspace at the workflow level clears all workspaces for all subworkflows within that workflow. This is useful when you need a complete fresh start for the entire workflow.
+
+### How to Reset
+
+1. Navigate to your workflow in the Coral UI
+2. Click on the **Actions** menu or workflow settings
+3. Select **Reset Workspace**
+4. Confirm the reset operation
+
+![Reset Workspace at Workflow Level](../../images/ResetWorkspaceWorkflow.png)
+
+> **Note:** Resetting the workspace at the workflow level will affect all subworkflows. The next workflow run will start with a completely clean workspace, which may result in longer build times.
+
+## Reset Workspace at Subworkflow Level
+
+Resetting the workspace at the subworkflow level provides more granular control, allowing you to reset only specific subworkflows without affecting others. This is particularly useful when:
+
+- Only one subworkflow has configuration changes
+- You want to troubleshoot a specific subworkflow without impacting others
+- Different subworkflows have different workspace requirements
+
+### How to Reset
+
+1. Navigate to your workflow in the Coral UI
+2. Expand the subworkflow list or navigate to the specific subworkflow
+3. Click on the **Actions** menu for the subworkflow
+4. Select **Reset Workspace**
+5. Confirm the reset operation
+
+![Reset Workspace at Subworkflow Level](../../images/ResetWorkspaceSubWorkflow.png)
+
+> **Note:** Resetting a subworkflow's workspace only affects that specific subworkflow. Other subworkflows in the same workflow will continue to use their existing workspaces.
+
+## Impact on Workflow Runs
+
+When you reset a workspace:
+
+- **Current runs**: Running workflow runs are not affected and will continue using their current workspace
+- **Next run**: The next workflow run will provision a new, clean workspace
+- **Build time**: The first run after a workspace reset may take longer as it needs to rebuild all artifacts from scratch
+- **Subsequent runs**: After the initial run with the new workspace, incremental builds will resume normal behavior

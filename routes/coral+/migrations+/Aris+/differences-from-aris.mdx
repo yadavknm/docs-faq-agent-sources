@@ -1,0 +1,56 @@
+---
+title: "SI and SP Builds in Aris: Electric Commander vs. Coral"
+---
+
+# {frontmatter.title}
+
+Aris remains the interface you work in,
+and its integration functionality is unchanged.
+Coral owns build execution and run history,
+version-controlled manifests replace PLF and CSpec as the composition source of truth,
+and Polaris and PCM generate Image and Product revisions from manifest commits.
+
+- Composition is defined by a version-controlled YAML
+    [manifest](/coral/migrations/Aris/manifest-source-of-truth)
+    rather than by a PLF and a CSpec.
+    PLF, CSpec, and BRFX files are still generated at build time,
+    so downstream consumers are unaffected.
+- The Image or Product revision is created from a manifest commit,
+    not from the PLF.
+- Revision format is no longer defined in Aris.
+    The Prefix, DCount, and Postfix fields are
+    [removed](/coral/migrations/Aris/revisioning-changes),
+    and Polaris and PCM own revision generation.
+- Bringup can start from a manifest.
+    Aris reads the manifest registered in PCM and decomposes it,
+    as an addition to the CRM reference build path rather than a replacement —
+    see [SI Bringup](/coral/migrations/Aris/image-integrators/si-bringup)
+    and [SP-Client Bringup](/coral/migrations/Aris/product-integrators/sp-bringup).
+- Build attributes previously carried in the BRFX file
+    are entered in the Aris UI at bringup,
+    but only when bringing up from a manifest:
+    Build Site, OS, Platform Type, Compiler, Build Command, and Pack Build Commands.
+    Bringing up from a CRM reference build still uses the BRFX file for these,
+    as it does today.
+- Build execution and run history live in Coral.
+    Workflow runs are monitored from the Coral UI,
+    not from Electric Commander.
+- Workflow links shown in Aris point to Coral workflow runs.
+
+## What is unchanged
+
+- Bringup from a CRM reference build.
+    The reference build path is not removed.
+    Its PLF and CSpec information is converted into a manifest
+    and committed to the location defined in PCM,
+    so the build runs from a manifest commit like any other.
+- Label submission.
+- Patch build creation.
+    Patch builds behave exactly as they do today,
+    except that the patch build workflow links now point to Coral.
+- Direct composition update.
+- Freezing and rejecting labels.
+- Everything configured on the Aris Admin page.
+    Client changes, Axiom tests, code sign configuration, and custom procedures
+    are still made in Aris,
+    and are reflected into the Coral workflow configuration.

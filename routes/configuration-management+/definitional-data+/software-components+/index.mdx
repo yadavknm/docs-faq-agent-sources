@@ -1,0 +1,38 @@
+---
+title: Software Components
+---
+
+# {frontmatter.title}
+
+**Software Components** represent the smallest buildable units of source or binary content that are integrated into Software Images. In PCM (via Polaris), Components define the name, ownership, source/release control, and CI integration details used by downstream systems, as well as other pieces of metadata that may be relevant per team.
+
+## Identification
+
+Software Component identification follows the Software Component Taxonomy:
+
+- Software Component Codebase
+  - Format: [Type].[Subtype].[Version]
+  - Exapmle: 1x.mpss.1.0
+  - Component Codebase is identified by a Component Type, Subtype, and Version.
+
+See [Component Naming Convention](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Component-Naming-Convention.aspx?web=1)
+
+## Data Governance
+
+Ownership of the component is controlled by the Lead and Component Lead List. The Lead and members of the Component Lead List are given access to perform actions against the Component in various systems across the QSWAT ecosystem (e.g., approve workflows).
+
+## Scource Code Management
+
+The Version Control Systems that are currently supported are Perforce and Git-Based solutions such as Gerrit, GitHub, GitLab, etc. Components track the metadata representing where the source code is stored as Project Paths, of which there may be many. These are further broken down into Source Paths and Source Revisions.
+
+### Perforce
+
+Project Paths are represented by the Workspace Root and the Source Path, which is a depot path in the Perforce server.
+
+See [Source Path & Workspace Root](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Paths--source,.aspx).
+
+For further details on different Deploy models, see [Deploy Model](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Deploy-Model.aspx?web=1).
+
+### Git-Based
+
+Project Paths are represented by the Source Path and Source Revision, where the Source Path is the project Repository, and the Source Revision is a specific Branch in that Repository.

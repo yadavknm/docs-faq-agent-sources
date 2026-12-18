@@ -1,0 +1,66 @@
+---
+title: Context Service
+---
+
+# {frontmatter.title}
+
+## Introduction
+
+Context Service is a configurable service for managing context data for workflows, jobs, and steps. It provides a centralized way to store and retrieve context data, making it available throughout the execution of workflows.
+
+The Context Service is designed to work seamlessly with the Coral Workflow system, providing a similar experience to [GitHub Actions Contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts). It allows you to access and manipulate context data at different levels of the workflow hierarchy.
+
+### What is Context?
+
+Context in workflows stores and shares values between workflows, jobs, and steps. It allows you to pass data, control flow, and access information across your workflow execution. Context data can be:
+
+- System-generated (e.g., workflow ID, job status, step outcome)
+- User-defined (e.g., custom variables, configuration settings)
+- Environment variables
+- Organization-level configuration
+
+### Key Features
+
+- **Hierarchical Context**: Access context data at workflow, job, or step level
+- **Expression Evaluation**: Use expressions to dynamically access and manipulate context data
+- **CLI and SDK**: Programmatically interact with context data
+- **Organization Variables**: Store and retrieve organization-level configuration
+- **MongoDB Storage**: Efficient and scalable storage of context data
+
+## Getting Started
+
+To use the Context Service, you can:
+
+1. Use the REST API directly
+2. Use the CLI for command-line operations
+3. Use the SDK for programmatic access in your applications
+
+### Using the CLI
+
+```bash
+# Get context data
+baas-context get coral.workflow.user.env
+
+# Set context data
+baas-context set coral.workflow.user.env production
+
+# Evaluate an expression
+baas-context eval "${{coral.workflow.user.env == 'production'}}"
+```
+
+## Context Types
+
+The Context Service provides access to different types of context data:
+
+- **Workflow Context**: Data related to the current workflow
+- **Job Context**: Data related to the current job
+- **Step Context**: Data related to the current step
+- **Organization Variables**: Configuration data at the organization level
+
+See the [Context Types and Usage](./context-types-and-usage) section for more details on each context type.
+
+## Further Resources
+
+- [Context Types and Usage](./context-types-and-usage) - Detailed reference for all context types including workflow, job, step, and vars
+- [Global Configurations](./global-configurations) - Create, manage, and use organization-level configurations (vars context)
+- [CLI Documentation](./cli-documentation) - Command-line interface for context operations

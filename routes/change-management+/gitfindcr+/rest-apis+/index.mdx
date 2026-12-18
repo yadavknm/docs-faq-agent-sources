@@ -1,0 +1,19 @@
+---
+title: REST APIs
+---
+
+# {frontmatter.title}
+
+FindCR provides several web service APIs which output git change metrics. Each API has its own page with a summary, status, and request/response examples.
+
+| API | Purpose |
+| --- | --- |
+| [Build Diff](./build-diff) | CR and Gerrit change delta between two SI builds, AU builds, component revisions, or image revisions |
+| [Are CRs Fixed](./are-crs-fixed) | Fix status of a given list of CRs in a build or component revision, and CRs fixed since a given date |
+| [Git Log Lost](./git-log-lost) | Commits lost from a given ref |
+| [Tag Contains](./tag-contains) | AU tags that contain a given commit in their history |
+| [AU VF](./au-vf) | AU VF file for a given versioned manifest |
+| [Component VF](./component-vf) | Component VF file for a given component versioned manifest |
+| [Service Task Manifest Diff](./service-task-manifest-diff) | Commit diff between the projects in two manifests for a service task |
+
+All APIs are served from `https://git-findcr.qualcomm.com/api/rest/`.

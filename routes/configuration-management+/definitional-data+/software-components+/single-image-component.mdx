@@ -1,0 +1,99 @@
+---
+title: Single Image Components
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Single Image Components are specialized components that deliver to exactly one Software Image. These components have additional requirements and validations during the request process.
+
+### Key Characteristics
+
+- **One-to-One Relationship**: Component delivers to one and only one Software Image
+- **Name Matching**: Component name should match the Software Image name
+- **Dedicated Factory**: Uses PW (Product Workflow) as the Component Factory
+
+### Additional Requirements
+
+**Component Factory Settings**:
+
+- **Type**: Must be set to "PW" (no other options available)
+- This is automatically enforced for Single Image Components
+
+**Is Intended For Single Component Image Flag**:
+
+- Must be checked on both:
+  - The Component request
+  - The Software Image being mapped
+- This flag triggers special validation rules
+
+### Software Image Prerequisites
+
+Before requesting a Single Image Component, ensure the target Software Image:
+
+1. **Already Exists**: Software Image must be created before component request
+2. **Is Single Component Image**: Flag must be set to `True`
+3. **Is Revision Generation Enabled**: Flag must be set to `True`
+4. **Has No Mapped Components**: Software Image must be empty (no existing component associations)
+5. **Has Clients Mapped**: Clients must be mapped that were used for the Build specified in Component Factory section
+
+### Software Image Association
+
+**Auto-Population**:
+When "Is Intended For Single Component Image" flag is checked, the Software Image automatically populates if:
+
+- A Software Image exists with the same name as the requested component
+- All prerequisite conditions are met (listed above)
+
+**Manual Addition**:
+
+- Use the **Add** button to manually select a Software Image
+- Only Software Images meeting all prerequisite conditions will be available for selection
+- Only one Software Image can be mapped (enforced by validation)
+
+**Error Handling**:
+
+If Software Image doesn't exist or doesn't meet requirements:
+
+- Error message: "Software Image does not exist. Please raise request at go/newimage for Software Image creation"
+- Software Images will be inherited from predecessor (if applicable)
+
+### Post-Processing Workflow
+
+After component creation, additional steps occur:
+
+1. **Tiberium Build Submission**: Submit build for new Software Image
+2. **Mark as Managed**: Software Image is marked as managed in PCM
+3. **Aris Bring-up**: Software Image is brought up in Aris system
+
+### Important Naming Consideration
+
+**Critical**: While there's no strict validation that component name and Software Image name must match, it's **strongly recommended** they be identical.
+
+**Why This Matters**:
+
+- When Tiberium build completes, it sends a message with the image name
+- If component name ≠ image name, PCM cannot map the image build to the component workflow
+- Workflow will appear stuck after Tiberium Submit build step
+- Manual intervention required:
+  - Manually mark image as "Is Managed"
+  - Manually bring up the image in Aris
+
+**Best Practice**: Always name Single Image Components to exactly match their target Software Image name.
+
+### Request Process Summary
+
+1. Create Software Image first (if it doesn't exist) at go/newimage
+2. Ensure Software Image meets all prerequisites
+3. Start component request following standard workflow
+4. Check "Is Intended For Single Component Image" flag
+5. Verify Component Factory is set to "PW"
+6. Confirm Software Image auto-populates or manually add it
+7. Ensure component name matches Software Image name
+8. Complete and submit request
+9. Monitor post-processing steps (Tiberium, Managed status, Aris)
+
+## Related Documentation
+
+- [Single Image Component](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Requesting%20a%20New%20Single%20Image%20Component%20in%20PCM.aspx)

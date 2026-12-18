@@ -1,0 +1,79 @@
+---
+title: Component Naming Convention
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Component names must follow standardized conventions to ensure consistency across PCM. Understanding these rules is essential before creating a new component request.
+
+### Naming Structure
+
+Component names consist of two parts:
+
+1. **Base Name** (also called Component Class): Composed of Type.Subtype
+2. **Version**: The version number of the component
+
+**Example**: `1x.mpss.15.0`
+
+- Type: `1x`
+- Subtype: `mpss`
+- Version: `15.0`
+
+### Naming Rules
+
+1. **Type and Subtype Requirements**:
+   - Must be in lowercase
+   - Cannot contain special characters like `.`, `!`, `$`, etc.
+   - Exception: Underscore `_` and hyphen `-` are allowed
+
+2. **Component Subtype**:
+   - In most cases, matches the name of the Software Image it feeds into
+   - For components that deliver to multiple images, use `qc` as the subtype (e.g., `build.qc.1.0`)
+
+3. **Single Component Image Exception**:
+   - Components intended for "Single Component Image" should be named to match the image name
+
+### Base Name Selection Options
+
+During the request workflow, you have three options for selecting a Base Name:
+
+**Option 1: Use Existing Base Name**
+
+- Select from existing Component Classes
+- Creates a new version of an existing component family
+- Example: Creating `1x.mpss.16.0` when `1x.mpss.15.0` already exists
+
+**Option 2: Auto-Fill Component Subtype**
+
+- Answer guided questions in the workflow
+- System automatically determines appropriate Component Subtype
+- Freely type in the Component Type
+
+**Option 3: Select from Approved Subtypes**
+
+- If auto-fill cannot determine the subtype
+- Choose from a list of approved Component Subtypes
+- View approved subtypes at: https://pcmpolaris.qualcomm.com/Component
+- Freely type in the Component Type
+
+### Creating New Component Subtypes
+
+If you need a Component Subtype that doesn't exist:
+
+1. File a ticket with pcmhelp at go/pcmhelp
+2. Wait for approval from the PCM team
+3. Once approved, you can use the workflow to create new Base Names with that Subtype
+
+### Best Practices for Naming
+
+- **Be Consistent**: Follow existing naming patterns in your component family
+- **Be Descriptive**: Choose Type names that clearly indicate the component's purpose
+- **Match Image Names**: When possible, align Subtype with target Software Image names
+- **Plan Ahead**: Verify approved Subtypes before starting your request
+- **Single Image Components**: Always match the component name to the image name
+
+## Related Documentation
+
+- [Component Naming Convention](https://qualcomm.sharepoint.com/teams/pcm/SitePages/Component-Naming-Convention.aspx)

@@ -1,0 +1,107 @@
+---
+title: Configuring Custom Commands
+---
+
+# {frontmatter.title}
+
+Coral supports custom commands that can be executed at specific points in the build workflow. Commands can be configured to run before or after each merge (pre/post-merge) and before or after each build (pre/post-build).
+
+## Types of Custom Commands
+
+1. ### Pre-Merge Commands
+    Add pre-merge commands by creating a new sub-workflow with the appropriate template under the **_pre-merge_** section.
+
+    ![configure-pre-merge](../../../../images/configure-pre-merge.png)
+
+    **_Note:_** 
+    
+    - Pre-merge commands are only supported as sub-jobs and cannot run on the parent workflow workspace
+    - Pre-merge commands can be run only if changes are present
+
+2. ### Post-Merge Commands
+    Add post-merge commands by creating a new sub-workflow with the appropriate template under the **_post-merge_** section.
+
+    ![configure-post-merge](../../../../images/configure-post-merge.png)
+
+    **_Note:_** 
+
+    - Post-merge commands are only supported as sub-jobs and cannot run on the parent workflow workspace
+    - Pre-merge commands can be run only if changes are present
+3. ### Pre-Build Commands
+    Add pre-build commands by specifying the template URL in the **_Template URL_** field under the **_Pre-Build_** inputs group.
+
+    **_Template URL Format: owner/repo/path@ref_**
+
+    **_Example:_** `qcom-eng-qswat/coral-workflow-templates/examples/command-flow-no-compute-pre-build.yaml@main`
+
+    ![configure-pre-build](../../../../images/configure-pre-build.png)
+
+4. ### Post-Build Commands
+    Add post-build commands by specifying the template URL in the **_Template URL_** field under the **_Post-Build_** inputs group.
+
+    **_Template URL Format: owner/repo/path@ref_**
+
+    **_Example:_** `qcom-eng-qswat/coral-workflow-templates/examples/command-flow-no-compute-post-build.yaml@main`
+
+    ![configure-post-build](../../../../images/configure-post-build.png)
+
+## Configuring Templates for Pre-Build and Post-Build Custom Commands
+
+The following sample templates are available:
+
+- ### Current Workflow Workspace
+
+    Runs custom commands within the same workspace as the current workflow. Refer to [Current Workflow Workspace](https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/examples/command-flow-no-compute-post-build.yaml) sample template
+
+- ### Cloud Resource Workspace
+
+    Runs custom commands in a new cloud-provisioned workspace. Refer to [Cloud Resource Workspace](https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/examples/command-flow-cloud.yaml) sample template
+
+- ### OnPrem Resource Workspace
+
+    Runs custom commands in a new workspace on an on-premises resource. Refer to [OnPrem Resource Workspace](https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/examples/command-flow-onprem.yaml) sample template
+
+**_Note:_** _All inputs in the configuration template must be hardcoded (as shown in the sample templates) when configuring **Pre-Build** and **Post-Build** custom commands._
+
+## Configuring Templates for Pre-Merge and Post-Merge Custom Commands
+
+Use the following sample template to configure pre-merge and post-merge custom commands. Unlike pre/post-build templates, input values for this template can be configured directly through the UI.
+
+```
+https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/common/command-flow.yaml
+```
+
+## Non-Gating Support
+
+Custom commands can be configured as non-gating, meaning their result will not affect the overall workflow outcome.
+
+- ### Pre-Merge and Post-Merge Commands
+
+    Define an `isGated` input in the template to control gating behavior. Setting this value to `false` marks the custom commands as non-blocking.
+
+    ```yaml
+    isGated:
+        type: boolean
+        coral.actions/metadata:
+            ui-annotations:
+            type: 'Boolean'
+            group: 'General'
+            defaultValue: true
+            label: 'Is Gated'
+            description: 'Does outcome of this workflow impact overall outcome'
+    ```
+
+- ### Pre-Build and Post-Build Commands
+
+    Under the **_Pre-Build_** and **_Post-Build_** sections in the inputs pane, a boolean field **_Gate on Failure_** is available. Setting either value to `false` configures the corresponding commands as non-gating.
+
+    ![configure-pre-build](../../../../images/configure-pre-build.png)
+
+    ![configure-post-build](../../../../images/configure-post-build.png)
+
+    
+    **_Note: For Current Workflow Workspace commands_**
+
+    - _When using the Current Workflow Workspace template, you must also define an `isGated` input in the template. Additionally, all jobs in the template must include the `continue-on-error` field, as shown in the [Current Workflow Workspace](https://github.com/qcom-eng-qswat/coral-workflow-templates/blob/main/examples/command-flow-no-compute-post-build.yaml) sample template._
+
+        ![continueOnErrror](../../../../images/continue-on-error-current-workspace.png)

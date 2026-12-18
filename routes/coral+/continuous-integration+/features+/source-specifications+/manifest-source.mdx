@@ -1,0 +1,31 @@
+---
+title: Manifest Source
+---
+
+# {frontmatter.title}
+
+You can add a **Manifest** as a source type in Coral. This is especially useful when you need to sync a specific manifest configuration to your workspace, defining the exact versions and revisions of multiple repositories or projects
+
+![add-source-dialog](../../../images/add-source-dialog.png)
+
+You can choose to sync either to the **tip** of the manifest or to a specific point in its history. Use the _Branch_ field to specify your desired sync point. This field accepts a **Commit**, **Branch**, or **Tag**. 
+
+Alternatively, you can provide a **Manifest URL**, which automatically populates the repository, branch, and manifest file fields—simplifying the configuration process.
+
+
+## Using Manifest URL
+Provide a direct manifest URL to automatically populate the repository, branch, and manifest file fields.
+![branch-reference](../../../images/manifest-source-branch-reference.png)
+
+## Sync to the tip of the Manifest
+Specify the manifest branch to always sync the latest manifest configuration.
+
+## Sync to a point in time of the manifest
+To sync to a specific point in the manifest history such as a stable release or last known good configuration, you can specify a commit SHA or a tag name in the _Branch_ field.
+## Tag Reference
+![tag-reference](../../../images/manifest-source-tag-reference.png)
+## Commit SHA Reference
+![commit-sha-reference](../../../images/manifest-source-commit-sha-reference.png)
+
+### Specify Manifest File
+You can target a specific manifest file within the repository by specifying the file path in the _Manifest File_ field. This is useful when your repository contains multiple manifest configurations for different environments.

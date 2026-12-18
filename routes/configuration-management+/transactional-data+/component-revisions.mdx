@@ -1,0 +1,45 @@
+---
+title: Component Revisions
+---
+
+# {frontmatter.title}
+
+Component Revisions represent the state of a Components' source file revisions at a given time. New Component Revisions are created every time a change is committed to the corresponding Software Component codebase, and each Component Revision is assigned a unique Revision number and recorded as a Component Revision record in the Change and Release Management (CRM) database. Typically, over the lifetime of a Software Component, many Component Revisions will be created.
+
+## Identification
+
+- Software Component Revision
+  - Format: [Name]-[Revision]
+  - Example: 1x.mpss.1.0-00055
+  - Component Revision is identified by a Component Codebase plus Revision number.
+
+## Revision Records
+
+Software Component configuration item **Revision Records** consist of:
+
+| Property              | Example                                   |
+| --------------------- | ----------------------------------------- |
+| Component Name        | 1x.mpss.1.2                               |
+| Revision Number       | 00001, 00002, etc.                        |
+| Change Request Number | Orbit Change Request Number               |
+| Change Record Id      | Perforce Changelist Number, Git SHA, etc. |
+
+### Revision Sequence
+
+Software Component configuration items have their own revision sequence. Each Software Component configuration item has a dedicated revision number sequence space that is only used for revisions of the codebase for that item. Revision numbering begins at 1 and increments by 1 each time a change is committed to the corresponding Software Component configuration item codebase.
+
+## Release Records
+
+Software Component configuration items provide releases to integration. A Software Component Release is a consumable instance of a Software Component that is intended to be integrated into one or more Software Images. A Release is assigned a name based on Revision and Content, and recorded as a Component Release Record in the CRM database.
+
+Software Component configuration item **Release Records** consist of:
+
+| Property           | Example                            |
+| ------------------ | ---------------------------------- |
+| Component Name     | 1x.mpss.1.2                        |
+| Component Revision | 00034                              |
+| Release Content    | Source, Binary, Test, etc.         |
+| Release Name       | 1x.mpss.1.2-00034-Source           |
+| Image Names        | MPSS.NI.5.0.0, MPSS.NI.5.0.1, etc. |
+
+Software Component Releases are **integrated** by the Image Integration, **published** by the Software Component provider upon satisfaction of the Component Release Qualification Criteria, and **accepted** by the Image Integration process upon satisfaction of the Image level Component Release Acceptance Criteria.

@@ -1,0 +1,68 @@
+---
+title: Auto Reference Upgrade
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Auto Reference Upgrade automates the process of keeping workflow source references and revisions up to date.
+When enabled, the system iterates over the sources in a workflow, compares their current revision or AU against the
+latest available from the source repository, and creates a new request with updated references.
+
+Currently supported source types: **QCI** and **BAIT Software Images**.
+
+## Enabling Auto Reference Upgrade
+
+![Auto Reference Upgrade Trigger](../../../../images/auto_ref_upgrade/auto_ref_upgrade_trigger.gif)
+
+1. Create or edit a Coral Workflow and navigate to the **Trigger** section.
+2. Add a schedule and set the time for it to run.
+3. Select **Queue request in another workflow**, then select **SourceReferenceandMetaUpgradeHandler** in the **Workflow Name** field.
+4. In the **Sub Workflow Name** field, enter the names of the build workflows where you want to upgrade the sources.
+5. Save the configuration.
+
+## How It Works
+
+1. At the scheduled time, the system triggers a request in the **SourceReferenceUpgradeHandler** workflow.
+2. The system fetches the latest revision or AU and creates an advance request in your workflow.
+3. If the request succeeds, the sources in your workflow are upgraded.
+
+## Auto Meta Update with Reference Upgrade
+
+The **Auto Meta Update** feature automatically updates the test properties **Meta Build Name** and **Meta Build artifact windows path** on a successful reference upgrade when launching tests. It also passes the latest meta build location when launching tests.
+
+> [!NOTE]
+> This feature is currently supported for **BAIT Images** only.
+
+![Auto Meta Update with Reference Upgrade](../../../../images/auto_ref_upgrade/auto_meta_update_with_ref_update.gif)
+
+This feature can be enabled alongside Auto Reference Upgrade. The following parameters must be configured:
+
+| **Parameter** | **Description** | **Requirement** |
+|---------------|-----------------|-----------------|
+| **Software Product** | The software product used for meta build lookup. | Required |
+| **Target** | The target used for meta build lookup. | Required |
+| **Target Hardware** | The target hardware used for meta build lookup. | Required |
+| **Image for Meta Update** | The image used for meta lookup. If not provided, the first source image is used by default. | Optional |
+| **Update Meta Build only when Distributed site is available** | When enabled, meta is updated only if the meta build is present on the same site as the distribute build site. Enabled by default. | Optional |
+
+### Process
+
+1. The latest AU and the above parameters are passed to the lint API to retrieve the meta build details.
+2. The system determines the meta build path.
+3. If the meta build is **expired**, the system skips the meta update and performs only the reference upgrade.
+4. If the meta build is **not expired**, the system fetches the path based on the Download site where the build ran.
+
+### Sample API Calls
+
+- [Latest AU lookup](https://aim.qualcomm.com/api/v1/get_latest_au/?software_image=LA.VENDOR.16.2.0)
+- [Latest meta build path lookup](https://cm2dashin.qualcomm.com/api/v1/get_meta_id_from_lintdb/?format=api&softwareImage=LA.VENDOR.16.2.0&sp=Bonito.LA.2.0&target=sun&targetHardware=sun&au=AU_LINUX_ANDROID_LA.VENDOR.16.2.0.11.00.00.1195.603)
+
+## Debugging
+
+Trigger details are preserved in the **Output** section of the workflow run. This allows you to review configuration details even after logs have expired.
+
+![How to Check Logs](../../../../images/auto_ref_upgrade/How_to_check_logs.gif)
+
+![Auto Reference Upgrade Trigger Details](../../../../images/auto_ref_upgrade/auto_ref_upgrade_trigger_details.gif)

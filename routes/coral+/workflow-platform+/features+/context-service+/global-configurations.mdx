@@ -1,0 +1,195 @@
+---
+title: Global Configurations
+---
+
+# {frontmatter.title}
+
+## Overview
+
+Global Configurations enable you to define reusable configuration values at the organization level that can be accessed across all workflows within an organization. These configurations are stored as **vars context** (`coral.vars`) through [Context Service](/coral/workflow-platform/features/context-service/context-types-and-usage#organization-variables-context).
+
+## Why Use Global Configurations
+
+Global Configurations eliminate duplicate configuration values and simplify configuration management across workflows. For example, if multiple workflows use the same container image, you can define it once at the organization level (e.g., `build-container-image`) and reference it everywhere using `${{ coral.vars.build-container-image }}`. When you need to update the image, change it in one place and all workflows automatically use the new value.
+
+Global Configurations support both plaintext and JSON formats, allowing you to store simple values or complex structured data.
+
+## Managing Global Configurations
+
+Navigate to **Organizations**, select your organization, then click **Configurations**. From here, you can create, view, edit, or delete configurations.
+
+![Global Configurations UI](../../../images/global-configurations/global-config-ui.gif)
+
+> [!WARNING]
+> Changing a config name will break existing workflow references using the old name. Deleting a configuration will cause any workflows that reference it to fail.
+> 
+
+## How to Use Global Configurations
+
+The examples below use two global configurations defined in the Configurations UI:
+
+| Config Name | Description | Type | Value |
+|-------------|-------------|------|-------|
+| `build` | Build Configurations | JSON | `{ "config": { "container-image": "019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/base-ubuntu:22.04-latest", "command": "echo \"foobar\"" } }` |
+| `build-container-image` | Build Container Image for Test Workflows | Plaintext | `019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/base-ubuntu:22.04-latest` |
+
+### Using Configurations in Workflow Inputs
+
+When configuring a workflow, you can enter `coral.vars` expressions directly into **input fields**. The expressions are resolved when the workflow run launches.
+
+![Referencing configurations in UI input fields](../../../images/global-configurations/global-config-ui-inputs.png)
+
+
+In the example above, two inputs are configured using the `coral.vars` expression:
+
+- **Build Command** → `${{coral.vars.build.config.command}}` (references a JSON configuration)
+- **Build Container Image** → `${{coral.vars.build-container-image}}` (references a plaintext configuration)
+
+
+#### How Templates Use Configuration Inputs
+
+This section illustrates how a workflow template receives and uses global configuration values through inputs.
+
+The workflow template defines inputs that accept the configuration expressions. In the example below, `inputs.build.command` and `inputs.build.containerImage` are template inputs that will receive the resolved configuration values.  
+![Referencing configurations in UI input fields](../../../images/global-configurations/input-reference.png)
+
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      buildCommand:
+        type: string
+      containerImage:
+        type: string
+
+jobs:
+  run-build:
+    container:
+      coral.actions/container:
+        images:
+          - image: ${{ inputs.build.containerImage }}
+            name: build-container
+            primary: true
+    steps:
+      - run: ${{ inputs.build.command }}
+        coral.actions/expected-exit-codes: [0]
+```
+
+When the Workflow is configured, the `build.command` input of the Template is set to `${{coral.vars.build.config.command}}` and `build.containerImage` input is set to `${{coral.vars.build-container-image}}`. When a workflow run is launched, these values are resolved from global configuration are injected as inputs. 
+
+
+## Accessing Configurations Directly in Templates
+
+> [!NOTE]
+> Configuration values are resolved **at workflow run launch time**.
+
+While using configurations through workflow inputs is the most common approach, you can also reference global configurations directly within workflow templates using expression syntax.
+
+### Expression Syntax
+
+Global configurations can be accessed directly in templates using the following patterns:
+
+#### JSON configurations
+
+Access a specific property using dot notation:
+
+```yaml
+${{ coral.vars.<config_name>.<property_name> }}
+
+# Example: Access the command property from the build configuration
+${{ coral.vars.build.config.command }}
+```
+
+#### Plaintext configurations
+
+Access the entire value directly:
+
+```yaml
+${{ coral.vars.<config_name> }}
+
+# Example: Access the build-container-image configuration
+${{ coral.vars.build-container-image }}
+```
+
+### Conditional Job Execution
+
+Use global configuration values in `if` conditions to control whether a job runs.
+
+**Example:**
+
+```yaml
+jobs:
+  build:
+    if: ${{ coral.vars.build.config.command != null }}
+    steps:
+      - name: run-build
+        run: echo "Running build with command: ${{ coral.vars.build.config.command }}"
+        coral.actions/expected-exit-codes: [0]
+```
+
+The `build` job only runs when `build.config.command` is set in the `build` global configuration. If the config is absent or the property is null, the job is skipped.
+
+### Using Configurations via baas CLI (Runtime Access)
+
+You can also read and write global configuration values during workflow run using the `baas-context` command. This enables dynamic runtime modifications to configurations.
+
+#### Reading a JSON configuration
+
+```yaml
+jobs:
+  get-container-image:
+    steps:
+      - name: read-image
+        run: baas-context get coral.vars.build.config.container-image
+        coral.actions/expected-exit-codes: [0]
+
+  get-build-command:
+    steps:
+      - name: read-command
+        run: baas-context get coral.vars.build.config.command
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Updating a JSON configuration
+
+You can update a single leaf key without rewriting the entire configuration:
+
+```yaml
+jobs:
+  update-build-config:
+    steps:
+      - name: update-command
+        run: baas-context set coral.vars.build.config.command 'echo "updated-command"'
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Reading a plaintext configuration
+
+```yaml
+jobs:
+  read-container-image:
+    steps:
+      - name: get-image
+        run: baas-context get coral.vars.build-container-image
+        coral.actions/expected-exit-codes: [0]
+```
+
+#### Updating a plaintext configuration
+
+```yaml
+jobs:
+  update-container-image:
+    steps:
+      - name: set-image
+        run: baas-context set coral.vars.build-container-image 019415958841.dkr.ecr.us-west-2.amazonaws.com/stormchaser/base-ubuntu:22.04-latest
+        coral.actions/expected-exit-codes: [0]
+```
+
+
+## Best Practices
+
+- **Document each configuration** - Add descriptions that explain what the configuration is for.
+- **Use JSON for related values** - Group multiple related settings into a single JSON configuration rather than creating separate configurations for each value.
+- **Prefer workflow inputs over direct references** - Pass configurations through workflow inputs for better flexibility and reusability.
+- **Check dependencies before deletion** - Deleting a configuration breaks any workflows that reference it. Verify no active workflows depend on a configuration before removing it.

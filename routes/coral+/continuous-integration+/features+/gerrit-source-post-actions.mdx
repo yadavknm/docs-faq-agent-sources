@@ -1,0 +1,92 @@
+---
+title: Gerrit Post Actions Customization
+---
+
+# {frontmatter.title}
+
+Coral allows you to customize post actions on Gerrit sources to control how workflow results are reported to Gerrit. You can configure which service account is used to post workflow results and label votes.
+
+## Overview
+
+Post actions allow you to configure label votes and specify which service account posts workflow results and label votes to Gerrit.
+
+## Service Account Options
+
+### System Service Accounts
+
+Coral provides two built-in system service accounts for posting workflow results:
+
+| Service Account | Use Case |
+|-----------------|----------|
+| **ciserviceprdsvc** | Use for all preflight workflows |
+| **cilookaheadprdsvc** | Use specifically for lookahead workflows |
+
+These system accounts are maintained by Coral and are suitable for standard workflow result posting.
+
+### Custom Service Accounts
+
+In addition to the system accounts, Coral supports posting label votes using **custom service accounts**. This enhancement enables more granular control and integration with your team's workflows.
+
+#### Requirements for Custom Service Accounts
+
+You can use any service account where you are listed as a **sponsor**. In addition, the service account must have permissions to set label votes for changes in your Gerrit projects.
+
+#### Why Use Custom Service Accounts
+
+- **Flexibility** - Leverage service accounts where you are listed as a sponsor for label votes
+- **Granular Control** - Enable more precise workflow integration aligned with your team's processes
+- **Security** - Only authorized service accounts (where you are a sponsor) can be used, ensuring votes are secure and traceable
+- **Attribution** - Label votes appear under your designated service account for better tracking
+
+## How to Configure Post Actions
+
+To customize post actions for a Gerrit source:
+
+1. Navigate to your workflow's configuration
+2. Select the Gerrit source you want to configure
+3. Go to the **Post Actions** tab
+4. Choose your configuration:
+   - **For standard lookahead and preflight workflows**: Select either `ciserviceprdsvc` (preflight) or `cilookaheadprdsvc` (lookahead)
+   - **To configure your service account to set label votes**: Enter your custom service account in the "set by" field
+5. Save your changes
+
+![Post Actions Configuration](../../images/gerrit-post-action-custom-service-account.png)
+
+## Using Custom Service Accounts for Label Votes
+
+### Configuration Steps
+
+1. Navigate to your workflow's configuration
+2. Select the Gerrit source you want to configure
+3. Go to the **Post Actions** tab
+4. Add a post action for label votes
+5. Enter your custom service account in the "set by" field
+6. Save your changes
+
+### Important Notes
+
+> **Authorization Required**: Attempting to use a service account where you are not listed as a sponsor will result in an error and the label vote will not be posted.
+
+## Best Practices
+
+When configuring post actions:
+
+1. **Use system accounts for standard workflows** - ciserviceprdsvc for preflight, cilookaheadprdsvc for lookahead
+2. **Use custom accounts for label votes** - When you need specific attribution or integration requirements
+3. **Verify account sponsorship** - Ensure you are listed as a sponsor for any custom service account before configuring it
+4. **Verify service account permissions** - Log into Gerrit as the service account you are configuring and verify it can set label votes
+
+## Troubleshooting
+
+### Label Vote Not Posted
+
+If your label vote is not being posted:
+- **Check account sponsorship**: Verify you are listed as a sponsor for the custom service account
+- **Review Gerrit permissions**: Confirm the service account has permissions to set label votes for changes in your Gerrit projects
+- **Verify configuration**: Ensure the service account name is correctly entered in the post action configuration
+
+### Wrong Service Account Used
+
+If workflow results appear under an unexpected account:
+- **Check post action settings**: Verify the correct system account (ciserviceprdsvc or cilookaheadprdsvc) is selected for standard workflows
+- **Workflow type alignment**: Ensure preflight workflows use ciserviceprdsvc and lookahead workflows use cilookaheadprdsvc

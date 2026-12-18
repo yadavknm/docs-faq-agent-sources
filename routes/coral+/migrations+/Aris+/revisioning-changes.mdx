@@ -1,0 +1,65 @@
+---
+title: Revisioning Changes
+---
+
+# {frontmatter.title}
+
+Revision generation is no longer defined in Aris.
+Polaris and PCM own revision generation
+for both Image revisions and Product revisions.
+
+## What was removed from Aris
+
+The **Prefix**, **DCount**, and **Postfix** fields are gone.
+You can no longer define a revision format on the SI or SP-Client in Aris.
+
+![The legacy Aris revision format fields, now removed](./images/aris-revision-format-fields.png)
+
+Previously Aris generated revisions from a Prefix, DCount, and Postfix scheme
+that was not tied to the revision records Polaris tracked.
+That left two systems holding a partial view of the same revision,
+and the state shown in the Aris UI could disagree
+with what Polaris actually recorded.
+
+## Where it moved
+
+All SI are now Image-revisioning enabled and managed by Polaris and PCM.
+
+| Revision | Created from | Owned by |
+|----------|--------------|----------|
+| Image revision | The `versioned.yaml` manifest commit for an SI build | Polaris / PCM |
+| Product revision | The `versioned.yaml` manifest commit for an SP-Client build | Polaris / PCM |
+
+The revision is created by the workflow step that runs against the manifest commit,
+so the revision identifier and the exact composition that produced it
+are recorded in the same place.
+See [SI Workflow Runs in Coral](/coral/migrations/Aris/image-integrators/si-workflow-runs)
+and [SP Workflow Runs in Coral](/coral/migrations/Aris/product-integrators/sp-workflow-runs).
+
+![Revisioning format in the PCM UI](./images/pcm-revision-format.png)
+
+## Revision format
+
+The generated format is `YYWWDDD.PP`.
+
+| Component | Meaning | Example |
+|-----------|---------|---------|
+| `YY` | Two-digit year | `26` |
+| `WW` | Week number | `31` |
+| `DDD` | Day of year | `215` |
+| `PP` | Build number within the day | `01` |
+
+## Defining a format as a Product integrator
+
+SP integrators can define a revisioning format through a PCM API.
+
+> [!NOTE]
+> The PCM API reference for defining an SP revision format is not linked yet.
+> This page will be updated with the reference once it is published.
+
+## Related documentation
+
+- [Image Revisions](/configuration-management/transactional-data/image-revisions) —
+    what an Image revision records, and its `[Name]-[Revision]` identifier format.
+- [Component Revisions](/configuration-management/transactional-data/component-revisions)
+- [Polaris](/configuration-management/polaris)
